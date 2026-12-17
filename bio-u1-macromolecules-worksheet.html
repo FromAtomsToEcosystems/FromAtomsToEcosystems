@@ -125,6 +125,7 @@ body.keyon .orow::after{content:'key: #' attr(data-key); color:var(--r); font-si
 .opt svg{width:280px;max-width:100%;height:auto;display:block;flex:0 0 auto}
 .eq > span:has(> br){flex-basis:100%;height:0;overflow:hidden}
 .wpfb{margin:8px 0 2px;padding:8px 12px;border-left:4px solid #3b82f6;border-radius:8px;background:rgba(59,130,246,.08);font-size:14px}.wpfb .wpmodel{margin-bottom:6px;user-select:none;-webkit-user-select:none}.wpneed span{display:inline-block;margin:3px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid currentColor}.wpneed span.got{color:#16a34a}.wpneed span.miss{color:#dc2626}.wpnote{margin:6px 0 0;font-size:13px;opacity:.8}
+.wpfixnote{border-left:4px solid #d08a00;background:rgba(208,138,0,.12);border-radius:8px;padding:8px 12px}.wpbtns{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -446,10 +447,23 @@ function typedProblem(parent, o){
 }
 
 /* ---------- written answer, scored by key ideas (two tries, like every problem) ---------- */
-function wpFeedback(box,o,ta,P){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
-  if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
-  const t=(ta.value||'').toLowerCase(), cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model;
-  el.hidden=false; el.innerHTML=(cer?`<div class="wpmodel" oncopy="return false" oncontextmenu="return false"><b>Model answer:</b> ${o.model}</div>`:'')+'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div><p class="wpnote">Add what is missing, then check again.</p>'; }
+function wpFeedback(box,o,ta,P,ui,grade){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
+  const cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model&&o.groups&&o.groups.length, t=(ta.value||'').toLowerCase();
+  const need=()=>'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div>';
+  if(!cer){ if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
+    el.hidden=false; el.innerHTML=need()+'<p class="wpnote">Add what is missing, then check again.</p>'; return; }
+  if(!(P.tries===1&&!P.checked)){ if(P.checked&&P.fix==='kept'){ el.hidden=false; el.innerHTML='<p class="wpnote">You kept your first answer.</p>'; } else el.hidden=true; return; }
+  el.hidden=false;
+  if(P.fix==='edit'){ ta.disabled=false; if(ui&&ui.cb){ ui.cb.disabled=false; ui.cb.textContent='Save my fix'; } if(ui&&ui.fb) ui.fb.hidden=true;
+    el.innerHTML='<div class="wpfixnote"><b>Fix your answer.</b> The model answer is hidden now. Use what you remember, your data, and the reading. You get one fix.</div>'; return; }
+  ta.disabled=true; if(ui&&ui.cb) ui.cb.disabled=true; if(ui&&ui.fb) ui.fb.hidden=true;
+  el.innerHTML='<h4 style="margin:0 0 6px">Compare with the model answer</h4><div class="wpmodel" oncopy="return false" oncut="return false" oncontextmenu="return false"><b>Model answer:</b> '+o.model+'</div>'+need()+
+    '<div class="wpbtns"><button type="button" class="btn primary" data-wpfix>Fix my answer</button> <button type="button" class="btn" data-wpkeep>My answer is complete</button></div><p class="wpnote">A ✗ means your answer is missing that idea. When you fix your answer, the model will be hidden.</p>';
+  el.querySelector('[data-wpfix]').onclick=()=>{ P.fix='edit'; save(); wpFeedback(box,o,ta,P,ui,grade); ta.focus(); };
+  el.querySelector('[data-wpkeep]').onclick=()=>{ const r=grade?grade():[]; const n=r.filter(Boolean).length; P.first=n; P.checked=true; P.right=n===o.pts; P.fix='kept'; save(); if(typeof cloudSave==='function') cloudSave(true);
+    ta.disabled=true; if(ui){ ui.cb.disabled=true; ui.cb.textContent='Checked'; ui.fb.hidden=false; ui.fb.className='fb '+(P.right?'ok':'no'); ui.fb.innerHTML=`You kept your first answer: <b>${n} of ${o.pts}</b> point${o.pts>1?'s':''}.`; }
+    wpFeedback(box,o,ta,P,ui,grade); if(typeof refresh==='function') refresh(); };
+}
 function writtenProblem(parent, o){
   const P=st(o.id); if(P.val==null) P.val='';
   const box=probShell(parent,o.part,o.num,o.q,o.pts);
@@ -463,7 +477,7 @@ function writtenProblem(parent, o){
   ta.addEventListener('input',()=>{ P.val=ta.value; save(); });
   const ui=actions(box,o);
   const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const G=o.groups.length||1; const n=hits===0?0:Math.min(o.pts, hits*2>=G?o.pts:Math.max(hits,Math.ceil(o.pts*hits/G))); return Array.from({length:o.pts},(_,i)=>i<n); };
-  function paint(){ ta.disabled=!!P.checked; ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P); }
+  function paint(){ ta.disabled=!!P.checked; ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P,ui,grade); }
   ui.cb.addEventListener('click',()=>{ if(P.checked) return;
     if(ta.value.trim().split(/\s+/).length<5){ ui.fb.hidden=false; ui.fb.className='fb no'; ui.fb.innerHTML='Write a full answer (at least one complete sentence) before you check.'; return; }
     gradeTry(P,grade(),o.pts); save(); cloudSave(true); paint(); refresh(); });

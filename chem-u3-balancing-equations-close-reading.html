@@ -188,6 +188,8 @@ main{max-width:1320px}
 .crread .pq{margin-bottom:6px}
 .crimg{margin:16px auto 6px;max-width:520px}.crimgbox{background:#0d1626;border-radius:10px;padding:8px}.crimgbox svg{width:100%;height:auto;display:block}.crimg figcaption{font-size:14px;color:#444;font-style:italic;margin-top:5px;text-align:center}@media print{.crimgbox{-webkit-print-color-adjust:exact;print-color-adjust:exact}.crimg{break-inside:avoid}}
 .wpfb{margin:8px 0 2px;padding:8px 12px;border-left:4px solid #3b82f6;border-radius:8px;background:rgba(59,130,246,.08);font-size:14px}.wpfb .wpmodel{margin-bottom:6px;user-select:none;-webkit-user-select:none}.wpneed span{display:inline-block;margin:3px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid currentColor}.wpneed span.got{color:#16a34a}.wpneed span.miss{color:#dc2626}.wpnote{margin:6px 0 0;font-size:13px;opacity:.8}
+.crsideall{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;overscroll-behavior:contain;padding-right:6px}@media (max-width:980px){.crsideall{position:static;max-height:none;overflow:visible}}.crpagehead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:16px 0 8px;padding:7px 10px;border-radius:10px;background:var(--panel2,#1a2a44);font-weight:800}.crpagehead.on{box-shadow:inset 0 0 0 2px var(--sun,#ffd35c)}.crpagehead .btn{padding:4px 10px;font-size:13px}
+.wpfixnote{border-left:4px solid #d08a00;background:rgba(208,138,0,.12);border-radius:8px;padding:8px 12px}.wpbtns{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -480,10 +482,23 @@ function typedProblem(parent, o){
 }
 
 /* ---------- written answer, scored by key ideas (two tries, like every problem) ---------- */
-function wpFeedback(box,o,ta,P){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
-  if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
-  const t=(ta.value||'').toLowerCase(), cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model;
-  el.hidden=false; el.innerHTML=(cer?`<div class="wpmodel" oncopy="return false" oncontextmenu="return false"><b>Model answer:</b> ${o.model}</div>`:'')+'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div><p class="wpnote">Add what is missing, then check again.</p>'; }
+function wpFeedback(box,o,ta,P,ui,grade){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
+  const cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model&&o.groups&&o.groups.length, t=(ta.value||'').toLowerCase();
+  const need=()=>'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div>';
+  if(!cer){ if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
+    el.hidden=false; el.innerHTML=need()+'<p class="wpnote">Add what is missing, then check again.</p>'; return; }
+  if(!(P.tries===1&&!P.checked)){ if(P.checked&&P.fix==='kept'){ el.hidden=false; el.innerHTML='<p class="wpnote">You kept your first answer.</p>'; } else el.hidden=true; return; }
+  el.hidden=false;
+  if(P.fix==='edit'){ ta.disabled=false; if(ui&&ui.cb){ ui.cb.disabled=false; ui.cb.textContent='Save my fix'; } if(ui&&ui.fb) ui.fb.hidden=true;
+    el.innerHTML='<div class="wpfixnote"><b>Fix your answer.</b> The model answer is hidden now. Use what you remember, your data, and the reading. You get one fix.</div>'; return; }
+  ta.disabled=true; if(ui&&ui.cb) ui.cb.disabled=true; if(ui&&ui.fb) ui.fb.hidden=true;
+  el.innerHTML='<h4 style="margin:0 0 6px">Compare with the model answer</h4><div class="wpmodel" oncopy="return false" oncut="return false" oncontextmenu="return false"><b>Model answer:</b> '+o.model+'</div>'+need()+
+    '<div class="wpbtns"><button type="button" class="btn primary" data-wpfix>Fix my answer</button> <button type="button" class="btn" data-wpkeep>My answer is complete</button></div><p class="wpnote">A ✗ means your answer is missing that idea. When you fix your answer, the model will be hidden.</p>';
+  el.querySelector('[data-wpfix]').onclick=()=>{ P.fix='edit'; save(); wpFeedback(box,o,ta,P,ui,grade); ta.focus(); };
+  el.querySelector('[data-wpkeep]').onclick=()=>{ const r=grade?grade():[]; const n=r.filter(Boolean).length; P.first=n; P.checked=true; P.right=n===o.pts; P.fix='kept'; save(); if(typeof cloudSave==='function') cloudSave(true);
+    ta.disabled=true; if(ui){ ui.cb.disabled=true; ui.cb.textContent='Checked'; ui.fb.hidden=false; ui.fb.className='fb '+(P.right?'ok':'no'); ui.fb.innerHTML=`You kept your first answer: <b>${n} of ${o.pts}</b> point${o.pts>1?'s':''}.`; }
+    wpFeedback(box,o,ta,P,ui,grade); if(typeof refresh==='function') refresh(); };
+}
 function writtenProblem(parent, o){
   const P=st(o.id); if(P.val==null) P.val='';
   const box=probShell(parent,o.part,o.num,o.q,o.pts);
@@ -497,7 +512,7 @@ function writtenProblem(parent, o){
   ta.addEventListener('input',()=>{ P.val=ta.value; save(); });
   const ui=actions(box,o);
   const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const G=o.groups.length||1; const n=hits===0?0:Math.min(o.pts, hits*2>=G?o.pts:Math.max(hits,Math.ceil(o.pts*hits/G))); return Array.from({length:o.pts},(_,i)=>i<n); };
-  function paint(){ ta.disabled=!!P.checked; ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P); }
+  function paint(){ ta.disabled=!!P.checked; ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P,ui,grade); }
   ui.cb.addEventListener('click',()=>{ if(P.checked) return;
     if(ta.value.trim().split(/\s+/).length<5){ ui.fb.hidden=false; ui.fb.className='fb no'; ui.fb.innerHTML='Write a full answer (at least one complete sentence) before you check.'; return; }
     gradeTry(P,grade(),o.pts); save(); cloudSave(true); paint(); refresh(); });
@@ -966,14 +981,20 @@ function buildContent(sec){
   window.__CR={CR,CRW,CR_TERMS,CR_DEFS}; window.__LAB={L:CR};
   let n=0; const num=()=>++n; if(typeof LIVE!=='undefined') LIVE.length=0;
   const termsList='<ul class="crterms">'+CR.terms.map(t=>`<li>${t}</li>`).join('')+'</ul>';
+  const side=h('div',{class:'crside crsideall'}), GRIDS=[];
   CR.pages.forEach((pg,pi)=>{ const grid=h('div',{class:'crgrid'}); sec[pi].appendChild(grid);
     const left=h('div',{class:'crleft'}); left.appendChild(crToolbar()); left.appendChild(crPaper(pi)); grid.appendChild(left);
-    const side=h('div',{class:'crside'}); grid.appendChild(side);
+    GRIDS.push(grid); if(pi===0) grid.appendChild(side);
     if(pi===0) side.insertAdjacentHTML('beforeend', crTask('read',1,'Read all three pages. Pay attention to unfamiliar words, scientific ideas, examples, and models.')+crTask('hl',2,'Scan the passage and <b>highlight</b> each of these terms:'+termsList)+crTask('ul',3,'Reread and <b>underline</b> the phrase or sentence that defines each highlighted term.')+crTask('sum',4,'After reading all three pages, write a five-sentence summary in your own words on the <b>Summary</b> page. Use scientific vocabulary.'));
-    if(pi===1) side.insertAdjacentHTML('beforeend', crTask('qs',5,'Use the passage and models. Answer in complete sentences using scientific vocabulary.'));
+    if(pi===0) side.insertAdjacentHTML('beforeend', crTask('qs',5,'Use the passage and models. Answer in complete sentences using scientific vocabulary.'));
+    side.insertAdjacentHTML('beforeend',`<div class="crpagehead" data-crp="${pi}"><span>Page ${pi+1}</span><button type="button" class="btn" data-crgo="${pi}">Show page ${pi+1}</button></div>`);
     crReadProblem(side,{id:'read'+(pi+1), part:'P'+(pi+1), num:num(), q:`Task 1: Read page ${pi+1} carefully.`});
     CR.qs.forEach((q,qi)=>{ if(q.page!==pi+1) return; writtenProblem(side,{id:'q'+(qi+1), part:'P'+(pi+1), num:num(), pts:q.pts, q:`<b>Q${qi+1}.</b> ${q.q}`, model:q.model, bank:q.bank, groups:q.groups, hint:'Reread the page beside this question, then answer in a complete sentence.', why:'Good answers use the vocabulary from the reading.'}); });
   });
+  window.__crMoveSide=i=>{ if(i<GRIDS.length&&side.parentNode!==GRIDS[i]){ const y=side._y||0; GRIDS[i].appendChild(side); side.scrollTop=y; requestAnimationFrame(()=>{ side.scrollTop=y; }); setTimeout(()=>{ side.scrollTop=y; },60); } side.querySelectorAll('.crpagehead').forEach(e=>e.classList.toggle('on',+e.dataset.crp===i)); };
+  side.addEventListener('scroll',()=>{ if(side.offsetParent) side._y=side.scrollTop; });
+  side.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-crgo]'); if(b) showPart(+b.dataset.crgo,true); });
+  window.__crMoveSide(Math.min(S.cur||0,GRIDS.length-1));
   const m=sec[CR.pages.length];
   m.insertAdjacentHTML('beforeend','<p>Check your marks from all three pages. You can go back to any page, fix your marks, and check again. Each check has <b>two tries</b>.</p>');
   crMarkProblem(m,{id:'t2', part:'P'+(CR.pages.length+1), num:num(), kind:'hl', need:1, pts:4, items:CR_TERMS, q:'<b>Task 2:</b> Did you highlight every key term?', hint:'Each term in the list on page 1 appears somewhere in the reading. Highlight the whole term.', why:'You found every term.'});
@@ -1010,7 +1031,7 @@ function build(){
   $('#whoami').textContent=S.student?`${S.student.first} ${S.student.last}`:''; refresh();
 }
 function showPart(i,noScroll){
-  S.cur=i; $$('#ws .sec').forEach((el,j)=>el.hidden=j!==i);
+  S.cur=i; $$('#ws .sec').forEach((el,j)=>el.hidden=j!==i); if(window.__crMoveSide) window.__crMoveSide(i);
   $$('#nav .ntile').forEach((t,j)=>t.classList.toggle('cur',j===i));
   if(!noScroll){ save(); window.scrollTo(0,0); }
 }
