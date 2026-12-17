@@ -3592,6 +3592,7 @@ footer{color:var(--muted);font-size:13px;margin-top:30px}
 .band{background:#fff;border:1px solid var(--line);border-left:6px solid var(--c);border-radius:16px;padding:14px 16px 16px;margin-bottom:14px;scroll-margin-top:12px}
 .band.unitwide{border-left-style:dashed}
 .bandh{font-size:22px;display:flex;align-items:baseline;gap:10px;margin:0 0 12px}
+.bandh .day{margin-left:auto;font:700 13px "Atkinson Hyperlegible",system-ui,sans-serif;color:var(--muted)}
 .bandh .n{color:var(--c);font-size:26px;font-weight:800;min-width:20px}
 .minis{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px}
 .mini{position:relative;aspect-ratio:1/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;border:2px solid var(--line);border-radius:14px;background:#fff;text-decoration:none;color:var(--ink);font:700 14px/1.2 "Atkinson Hyperlegible",system-ui,sans-serif;padding:6px;cursor:pointer}
@@ -3674,7 +3675,9 @@ const kindOf=(it,k)=>{const t=it.title+" "+it.file;
 function topicsOf(u){
   if(u._t)return u._t;
   const T=[],seen={};
-  (u.lessons||[]).forEach(l=>{const s=core(l.file);if(!s||seen[s])return;seen[s]=1;T.push({name:l.title.replace(/\s*\(lesson\)\s*$/i,"").replace(/^lesson\s*\d+\s*[:.]\s*/i,""),slug:s,items:{}});});
+  (u.lessons||[]).forEach(l=>{const s=core(l.file);if(!s||seen[s]||/overview/i.test(l.title))return;seen[s]=1;T.push({name:l.title.replace(/\s*\((?:\d+-min\s+)?lesson\)\s*$/i,"").replace(/^lesson\s*\d+\s*[:.]\s*/i,""),slug:s,items:{}});});
+  /* a day with a warm-up but no lesson of its own (like "Protein Synthesis Day 2") becomes its own topic */
+  if(T.length>=2)(u.warmups||[]).forEach(w=>{const s=core(w.file);if(!s||seen[s]||T.some(x=>s.startsWith(x.slug+"-")||x.slug.startsWith(s+"-")))return;const nm=(w.title.split(/\s+warm-?up\b/i)[0]||"").trim();if(!/\bday\s*\d/i.test(nm))return;seen[s]=1;T.push({name:nm,slug:s,items:{}});});
   const whole={name:"Whole unit",slug:"unit",items:{},whole:true};
   const pick=it=>{const c=core(it.file);let best=null,bl=-1;
     T.forEach(x=>{if((c===x.slug||c.startsWith(x.slug+"-")||x.slug.startsWith(c+"-"))&&x.slug.length>bl){best=x;bl=x.slug.length;}});
@@ -3702,7 +3705,7 @@ let BANDS={};
 function band(id,num,t){
   const order=t.whole?WHOLE_ORDER.concat(SECT.map(x=>x[0]).filter(k=>!WHOLE_ORDER.includes(k))):SECT.map(x=>x[0]);
   const keys=order.filter(k=>(t.items[k]||[]).length);BANDS[id]=t;
-  return `<section class="band${t.whole?" unitwide":""}" id="${id}"><h3 class="bandh"><span class="n">${num}</span>${esc(t.name)}</h3><div class="minis">${keys.map(k=>{const L=t.items[k],one=L.length===1,lab=one&&!t.whole?LBL[k][1]:LBL[k][0];
+  return `<section class="band${t.whole?" unitwide":""}" id="${id}"><h3 class="bandh"><span class="n">${num}</span>${esc(t.name)}${t.whole||!num?"":`<span class="day">Day ${num}</span>`}</h3><div class="minis">${keys.map(k=>{const L=t.items[k],one=L.length===1,lab=one&&!t.whole?LBL[k][1]:LBL[k][0];
     const inner=`${one?"":`<span class="ct">${L.length}</span>`}<span class="b">${ICON[k]||ICON.activities}</span><span class="ml">${lab}</span>`;
     return one?`<a class="mini" href="${esc(L[0].file)}" title="${esc(L[0].title)}">${inner}</a>`:`<button type="button" class="mini" data-k="${k}" data-b="${id}" aria-expanded="false">${inner}</button>`;}).join("")||`<p class="none">Nothing posted here yet.</p>`}</div></section>`;}
 function unit(s,i,focus){const u=s.units[i],T=topicsOf(u);BANDS={};
