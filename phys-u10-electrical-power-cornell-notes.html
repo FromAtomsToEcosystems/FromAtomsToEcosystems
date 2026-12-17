@@ -130,6 +130,8 @@ body.key input.b,body.key select.b,body.key textarea{color:var(--teal)}
   .sec{break-inside:auto}
   .ncols,.prac{break-inside:avoid}
 }
+.sumfig svg{max-width:300px!important}.pfig svg{width:100%;max-width:250px;height:auto;display:block;margin:6px 0 2px}.pfig.dk svg{filter:invert(1) hue-rotate(180deg)}@media print{.pfig svg{max-width:200px}}
+.pfig svg{max-width:250px !important}.pfig .kn{font-size:12px;margin:2px 0 0;color:#1f2a44}.pfig .kn b{font-weight:600}
 </style>
 <style id="nolock">#tEndLock,#endLockBtn,#unlockInfo{display:none!important}</style>
 </head>
@@ -162,7 +164,7 @@ body.key input.b,body.key select.b,body.key textarea{color:var(--teal)}
 'use strict';
 const LESSON = "Electrical Power and Energy Consumption";
 const LESSON_ID = 'phys-u10-electrical-power-notes';
-const KEY = 'fate_phys_u10_electrical_power_notes_v1', RECS = KEY + '_records';
+const KEY = 'fate_phys_u10_electrical_power_notes_v2', RECS = KEY + '_records';
 const UNLOCK_CODE = 'consumption';           // last word of the lesson title: unlocks the lockdown screen only
 const LOCK_ON = false; // lockdown is used on tests only
 const TEACHER_CODE = 'teacher007';        // opens the answer key and scores CSV
@@ -259,7 +261,7 @@ function section(n, ic, title, cue, eqs, body) {
 }
 let PRAC = '';
 const ex = () => '';   // worked examples live in the lesson, not the printed notes
-const prac = (q, rows) => `<div class="prac flat"><div class="pq"><div class="pt">Practice</div>${q}</div><div class="pw">${wk(rows)}</div></div>`;
+const prac = (q, rows, fig) => `<div class="prac flat"><div class="pq"><div class="pt">Practice</div>${q}${fig ? `<div class="pfig dk">${fig}</div>` : ''}</div><div class="pw">${wk(rows)}</div></div>`;
 const work = id => `<input class="wkl" id="${id}" autocomplete="off" spellcheck="false" aria-label="Show your work">`;
 const wk = rows => `<div class="wk">${rows.map(([l, h]) => `<span class="l">${l}</span><span>${h}</span>`).join('')}</div>`;
 const DIRECTION = ['opposite', 'against', 'opposite to', 'backward', 'opposite the motion'];
@@ -281,13 +283,19 @@ function buildNotes() {
   <div class="eqtop"><div class="cap">The equations. Use the circled numbers in the practice.</div><div><span class="n">①</span>P = IV</div><div><span class="n">②</span>E = Pt (kW × h = kWh)</div><div><span class="n">③</span>cost = E × rate</div></div>
   <div class="colhead"><span>Questions / cues</span><span style="padding-left:12px">Notes</span></div>`;
 
-  const s1 = section(1, 'watt', 'Electrical power', 'How fast is energy used?', '① P = IV', () => `<div class="ncols"><div><p>Power is the rate of energy transfer, in ${b('a1', ['watts', 'watt', 'W'], 50)}. 1 W = 1 ${b('a2', ['J/s', 'joule per second'], 50)}. 1 kW = ${b('a3', ['1000', '1,000'], 45)} W.</p></div><div class="fig"><svg viewBox="0 0 170 50" xmlns="${NS}" role="img" aria-label="power">${txt(6, 30, 'P = IV', '#c28a00', 18)}</svg></div></div>
-  <div class="pair">${prac('A hair dryer draws 12.5 A at 120 V. Find P.', [['Equation', pick('a4', 1)], ['Your work', work('w1a')], ['P', `${b('a5', N(1500, 5, '1,500'), 50)} W`]])}</div>`);
-  const s2 = section(2, 'kwh', 'Energy in kWh', 'How is energy measured?', '② E = Pt', () => `<div class="ncols"><div><p>Energy = power × ${b('b1', ['time'], 40)}. A kWh is a unit of ${b('b2', ['energy'], 55)}. 1 kWh = ${b('b3', ['3.6 × 10⁶', '3.6e6', '3,600,000', '3600000', '3.6 x 10^6', '3.6 × 10^6'], 80)} J.</p></div><div class="fig"><svg viewBox="0 0 170 50" xmlns="${NS}" role="img" aria-label="meter"><rect x="40" y="8" width="90" height="34" rx="4" fill="#eef3fb" stroke="#55627f"/>${txt(50, 31, '0360.0', '#2f6fc0', 14)}</svg></div></div>
-  <div class="pair">${prac('A 60-W bulb (0.060 kW) runs 5.0 h. Energy?', [['Equation', pick('b4', 2)], ['E', `${b('b5', N(0.3, 0.003, '0.30'), 45)} kWh`]])}</div>`);
-  const s3 = section(3, 'cost', 'Cost', 'What does it cost?', '③ cost = E × rate', () => `<div class="ncols"><div><p>Bills charge for ${b('c1', ['energy', 'kwh', 'kilowatt-hours'], 55)}. ${b('c2', ['heating', 'heaters', 'heat'], 55)} devices cost the most to run. An LED uses about ${b('c3', ['1/6', 'one-sixth', 'one sixth', 'less'], 55)} the energy of an old 60-W bulb.</p></div><div class="fig"><svg viewBox="0 0 170 50" xmlns="${NS}" role="img" aria-label="cost">${txt(6, 30, '360 kWh × $0.30 = $108', '#c28a00', 12)}</svg></div></div>
-  <div class="pair">${prac('1.5 kW × 8.0 h/day × 30 days at $0.30/kWh. Monthly cost?', [['Equation', pick('c4', 3)], ['Your work', work('w3a')], ['cost', `$${b('c5', N(108, 0.5, '108'), 45)}`]])}</div>`);
-  const sum = `<div class="summary"><h3>Summary: the surprise bill</h3><p style="margin:0 0 6px;font-size:.85rem;color:#55627f">Explain how one space heater can add more than $100 to a monthly bill. Use power (1.5 kW), energy (360 kWh), and cost ($108).</p>
+  const s1 = section(1, 'watt', 'Electrical power', 'How fast is energy used?', '① P = IV', () => `<div class="ncols"><div>
+    <p>${b('w1_1', ['Power', 'Powers'], 52)} is how fast energy is transferred: 1 ${b('w1_2', ['watt (W)', 'watt', 'watt (W)s'], 73)} = 1 joule per second. For electricity, <b>P = IV</b>: voltage (joules per coulomb) × current (coulombs per second) = joules per second. A device’s power rating tells how fast it uses energy. Appliances that heat (toasters, hair dryers, space heaters) have the biggest power ratings. 1 ${b('w1_3', ['kilowatt (kW)', 'kilowatt', 'kilowatt (kW)s'], 109)} = 1,000 W. Combined with Ohm’s law, P = I²R and P = V²/R also work.</p>
+  </div><div class="fig"><svg viewBox="0 0 170 50" xmlns="${NS}" role="img" aria-label="power">${txt(6, 30, 'P = IV', '#c28a00', 18)}</svg></div></div>
+  <div class="pair">${prac('A hair dryer draws 12.5 A at 120 V. Find P.', [['Equation', pick('a4', 1)], ['Your work', work('w1a')], ['P', `${b('a5', N(1500, 5, '1,500'), 50)} W`]], `<svg viewBox="0 0 330 170" role="img" aria-label="Diagram"><defs></defs><path d="M140 60 L200 60 L210 80 L200 100 L150 100 L140 140 L125 140 L130 100 Z" stroke="#c0485a" stroke-width="1.5" fill="#5a2a3a"></path><text x="260" y="80" font-size="12" fill="#a3b2d2" text-anchor="start" font-family="Lexend, sans-serif">120 V, 12.5 A</text><text x="260" y="100" font-size="12" fill="#ffcf5a" text-anchor="start" font-family="Lexend, sans-serif">P = ?</text></svg>`)}</div>`);
+  const s2 = section(2, 'kwh', 'Energy in kWh', 'How is energy measured?', '② E = Pt', () => `<div class="ncols"><div>
+    <p>${b('w2_1', ['Energy', 'Energys'], 59)} = power × ${b('w2_2', ['time', 'times'], 45)}: <b>E = Pt</b>. In joules, a 100-W bulb uses 100 J every second, so the numbers get huge. Power companies use a bigger unit: the ${b('w2_3', ['kilowatt-hour (kWh)', 'kilowatt-hour', 'kilowatt-hour (kWh)s'], 152)}, the energy used by 1 kW running for 1 hour. Use ${b('w2_4', ['P in kW', 'P in kWs'], 66)} and ${b('w2_5', ['t in hours', 't in hour'], 88)}: E (kWh) = P (kW) × t (h). <b>1 kWh = 3.6 × 10⁶ J</b>. Note: a kWh is a unit of <b>energy</b>, not power.</p>
+  </div><div class="fig"><svg viewBox="0 0 170 50" xmlns="${NS}" role="img" aria-label="meter"><rect x="40" y="8" width="90" height="34" rx="4" fill="#eef3fb" stroke="#55627f"/>${txt(50, 31, '0360.0', '#2f6fc0', 14)}</svg></div></div>
+  <div class="pair">${prac('A 60-W bulb (0.060 kW) runs 5.0 h. Energy?', [['Equation', pick('b4', 2)], ['E', `${b('b5', N(0.3, 0.003, '0.30'), 45)} kWh`]], `<svg viewBox="0 0 330 170" role="img" aria-label="Diagram"><defs></defs><circle cx="165.0" cy="70.0" r="30.0" fill="#ffcf5a33" stroke="#ffcf5a" stroke-width="1.5"></circle><text x="165" y="130" font-size="12" fill="#a3b2d2" text-anchor="middle" font-family="Lexend, sans-serif">0.060 kW for 5.0 h</text></svg>`)}</div>`);
+  const s3 = section(3, 'cost', 'Cost', 'What does it cost?', '③ cost = E × rate', () => `<div class="ncols"><div>
+    <p>Your electric bill charges for ${b('w3_1', ['energy', 'energys'], 59)}: <b>cost = E × rate</b>, where the rate is the price per kWh (often $0.15–$0.40). To find a monthly cost: E = P (kW) × hours per day × days, then multiply by the rate. ${b('w3_2', ['Heating', 'Heatings'], 66)} devices cost the most. Replacing a 60-W incandescent bulb with a 10-W LED that makes the same light cuts its energy (and cost) by more than 80%.</p>
+  </div><div class="fig"><svg viewBox="0 0 170 50" xmlns="${NS}" role="img" aria-label="cost">${txt(6, 30, '360 kWh × $0.30 = $108', '#c28a00', 12)}</svg></div></div>
+  <div class="pair">${prac('1.5 kW × 8.0 h/day × 30 days at $0.30/kWh. Monthly cost?', [['Equation', pick('c4', 3)], ['Your work', work('w3a')], ['cost', `$${b('c5', N(108, 0.5, '108'), 45)}`]], `<svg viewBox="0 0 330 170" role="img" aria-label="Diagram"><defs></defs><rect x="100.0" y="40.0" width="130.0" height="100.0" rx="6" fill="#16223f" stroke="#e9eefb" stroke-width="1.5" opacity="1"></rect><text x="165" y="80" font-size="18" fill="#ffcf5a" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="700">$0.30</text><text x="165" y="104" font-size="11" fill="#a3b2d2" text-anchor="middle" font-family="Lexend, sans-serif">per kWh</text></svg>`)}</div>`);
+  const sum = `<div class="summary"><h3>Summary: the surprise bill</h3><p style="margin:0 0 6px;font-size:.85rem;color:#55627f">Explain how one space heater can add more than $100 to a monthly bill. Use power (1.5 kW), energy (360 kWh), and cost ($108).</p><div class="pfig dk sumfig"><svg viewBox="0 0 520 200" role="img" aria-label="Space heater and electric bill"><rect width="520" height="200" fill="#101a30"></rect><rect x="40" y="60" width="110" height="90" rx="10" fill="#5d6f96"></rect><path d="M55 80 H135 M55 100 H135 M55 120 H135" stroke="#ff7f86" stroke-width="5"></path><text x="55" y="170" font-size="12" fill="#a3b2d2">1,500-W heater</text><rect x="370" y="40" width="110" height="130" fill="#e9eefb"></rect><text x="380" y="62" font-size="12" fill="#101a30">ELECTRIC BILL</text><text x="380" y="120" font-size="22" fill="#c0392b">$???</text><text x="170" y="90" font-size="13" fill="#e9eefb">8 hours a day for a month…</text></svg></div>
     <textarea id="summary" data-save aria-label="Summary"></textarea><div class="scoreline noprint" id="scoreline"></div></div>`;
   $('pageEl').innerHTML = top + s1 + s2 + s3 + sum;
 }

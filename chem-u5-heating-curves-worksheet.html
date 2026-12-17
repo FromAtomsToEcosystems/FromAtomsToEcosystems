@@ -852,14 +852,11 @@ const P = [
   { id: 'p8', type: 'mc', title: 'Longest plateau', pts: 1, q: 'Why is the boiling plateau longer than the melting plateau?', opts: ['Boiling separates particles completely, which takes more energy', 'Water is heavier than ice', 'The burner gets weaker', 'Melting takes more energy'], a: 0, why: '2,260 J/g vs. 334 J/g.' },
   { id: 'p9', type: 'fill', title: 'Compare energies', pts: 1, q: 'Melting 1 g of ice takes 334 J. Boiling 1 g of water takes 2,260 J. About how many times more energy does boiling take? (Round to the nearest whole number.)', blanks: [['times', '7']], tol: 0.5, why: '2,260 ÷ 334 ≈ 6.8 ≈ 7.' },
   { id: 'p10', type: 'fill', title: 'Energy to melt', pts: 1, q: 'Melting ice takes 334 J for every gram. How much energy does it take to melt <b>10 g</b> of ice?', blanks: [['J', '3340']], tol: 1, why: '10 × 334 = 3,340 J.' },
-  { id: 'p11', type: 'drag', title: 'Cooling curve', pts: 5, vis: () => HCG({ ...WATER, cool: true, letters: true }), q: 'Drag each description to its segment on the cooling curve.',
-    bins: [['V', 'V'], ['W', 'W'], ['X', 'X'], ['Y', 'Y'], ['Z', 'Z']],
-    tokens: [['v', 'Steam cooling', 'V'], ['w', 'Condensing', 'W'], ['x', 'Liquid cooling', 'X'], ['y', 'Freezing', 'Y'], ['z', 'Ice cooling', 'Z']],
-    why: 'The heating curve run in reverse.' },
-  { id: 'p12', type: 'mc', title: 'Energy out', pts: 1, q: 'During freezing (segment Y), the water…', opts: ['absorbs energy', 'releases energy', 'neither absorbs nor releases energy', 'gets hotter'], a: 1, why: 'Particles pulling together release energy.' },
+  { id: 'p11', type: 'mc', title: 'Which segment?', pts: 1, vis: () => HCG({ ...WATER, letters: true }), q: 'On water\'s heating curve, which segment shows liquid water warming up?', opts: ['A', 'B', 'C', 'D', 'E'], a: 2, why: 'C is the sloped part between melting (B) and boiling (D).' },
+  { id: 'p12', type: 'mc', title: 'Kinetic energy rising', pts: 1, vis: () => HCG({ ...WATER, letters: true }), q: 'In which segments is the <b>kinetic energy</b> increasing?', opts: ['A, C, and E', 'B and D', 'All five segments', 'None of them'], a: 0, why: 'Kinetic energy rises where the temperature rises: the sloped parts.' },
   { id: 'p13', type: 'mc', title: 'Steam burns', pts: 1, q: 'Why can steam at 100 °C burn you worse than water at 100 °C?', opts: ['Steam is hotter than 100 °C', 'Condensing steam releases a lot of energy (2,260 J/g) on your skin', 'Water has no energy', 'Steam is heavier'], a: 1, why: 'The heat of vaporization is released when it condenses.' },
   { id: 'p14', type: 'ms', title: 'True statements', pts: 3, q: 'Select <b>all</b> the true statements.',
-    opts: [['On a plateau, energy is still being added', true], ['Temperature measures average kinetic energy', true], ['Condensation releases energy', true], ['The temperature rises while ice melts', false], ['Melting takes more energy than boiling', false]], why: 'Flat parts still take in energy.' },
+    opts: [['On a plateau, energy is still being added', true], ['Temperature measures average kinetic energy', true], ['Boiling and melting happen at constant temperature', true], ['The temperature rises while ice melts', false], ['Melting takes more energy than boiling', false]], why: 'Flat parts still take in energy.' },
   { id: 'p15', type: 'mc', title: 'Spot the mistake', pts: 1, q: 'A student says, "The temperature rises while ice melts because heat is being added." What is wrong?', opts: ['Nothing is wrong', 'During melting the energy breaks attractions, so the temperature stays the same', 'Melting removes heat', 'Ice can\'t be heated'], a: 1, why: 'Flat plateau at 0 °C.' },
   { id: 'p16', type: 'mc', title: 'Spot the mistake', pts: 1, q: 'A student says, "On the flat parts of a heating curve, no energy is being added." What is wrong?', opts: ['Energy is added; it goes into the phase change', 'Nothing is wrong', 'Energy is removed', 'The flat parts are cooling'], a: 0, why: 'Potential energy increases.' },
   { id: 'p17', type: 'mc', title: 'High flame', pts: 1, q: 'Turning the burner from medium to high under boiling water makes the water…', opts: ['get hotter than 100 °C', 'boil away faster but stay at 100 °C', 'stop boiling', 'cool down'], a: 1, why: 'More energy → faster phase change, same temperature.' },
@@ -895,7 +892,7 @@ function grade(i) {
   if (p.type === 'ms') { const sel = a.sel || []; const good = p.opts.filter((o, k) => o[1] && sel.includes(k)).length, bad = p.opts.filter((o, k) => !o[1] && sel.includes(k)).length; return Math.max(0, good - bad); }
   if (p.type === 'drag') return p.tokens.filter(t => (a.place || {})[t[0]] === t[2]).length;
   if (p.type === 'fill') return p.blanks.filter((b, k) => b[2] === 'arr' ? normArr((a.v || {})[k]) === b[1] : fillMatch((a.v || {})[k], b[1], p.tol)).length;
-  if (p.type === 'write') return p.groups.filter(([, res]) => res.every(re => re.test(a.text || ''))).length;
+  if (p.type === 'write') { const h = p.groups.filter(([, res]) => res.some(re => re.test(a.text || ''))).length, G = p.groups.length || 1; return h === 0 ? 0 : (h * 2 >= G ? p.pts : Math.min(p.pts, Math.max(h, Math.ceil(p.pts * h / G)))); }
   if (p.type === 'build') return buildReport(p, a).filter(x => x[0] === 'y').length;
   return 0;
 }
@@ -987,7 +984,7 @@ function problemHTML(i) {
     ${!lock && it.checked ? '<p class="small muted">Fix the red boxes and check again. Your score counts your first check.</p>' : ''}`;
   if (p.type === 'write') { const t = KEYMODE ? p.model : (a.text || '');
     body = `<textarea id="wtext" class="wbox" ${lock ? 'disabled' : ''} placeholder="Write 2 to 4 sentences.">${esc(t)}</textarea>
-      <div class="bank" id="wbank">${bankChips(p, t)}</div>
+      
       ${chk ? `<div class="model"><b>Model answer:</b> ${p.model}</div><ul class="report">${p.groups.map(([lab, res]) => { const ok = res.every(re => re.test(t)); return `<li class="${ok ? 'y' : 'x'}"><span class="ic">${ok ? '✓' : '✗'}</span><span>${lab}</span></li>`; }).join('')}</ul>` : ''}`; }
   if (p.type === 'build') body = `<div class="builder"><div class="b-fig"><svg id="bsvg"></svg><p class="b-note" id="bcount"></p>${gainLegend}</div><div>
       <fieldset><legend>Nucleus</legend><div class="nuc-in"><label>Protons<input type="number" id="bp" min="0" max="40" inputmode="numeric"></label><label>Neutrons<input type="number" id="bn" min="0" max="40" inputmode="numeric"></label></div></fieldset>
@@ -1031,7 +1028,7 @@ function wireWork() {
     $$('.dbin, .dpool').forEach(b => { b.addEventListener('click', () => { if (W.sel) put(W.sel, b.dataset.b); }); b.addEventListener('dragover', ev => ev.preventDefault()); b.addEventListener('drop', ev => { ev.preventDefault(); put(ev.dataTransfer.getData('text/plain'), b.dataset.b); }); });
   }
   if (p.type === 'fill') $$('.fills input').forEach(inp => inp.addEventListener('input', () => { a.v = a.v || {}; a.v[inp.dataset.k] = inp.value; inp.classList.remove('right', 'wrong'); wsave(); }));
-  if (p.type === 'write') $('#wtext').addEventListener('input', ev => { a.text = ev.target.value; $('#wbank').innerHTML = bankChips(p, a.text); wsave(); });
+  if (p.type === 'write') $('#wtext').addEventListener('input', ev => { a.text = ev.target.value; wsave(); });
   if (p.type === 'write') $('#wtext').addEventListener('paste', ev => ev.preventDefault());
   if (p.type === 'build') mountBuilder(i);
 }
@@ -1040,10 +1037,10 @@ function introHTML() {
   const s = W.student, started = s.first && s.last;
   return `<section class="intro">
     <div class="hero"><div><p class="unit">Chemistry, Unit 2 worksheet</p><h1>Heating Curves Worksheet</h1>
-      <p class="lede">18 problems: name the parts of heating and cooling curves, track kinetic and potential energy, read melting and boiling points, and compare plateaus. About 25 minutes.</p></div>
+      <p class="lede">18 problems: name the parts of heating curves, track kinetic and potential energy, read melting and boiling points, and compare plateaus. About 25 minutes.</p></div>
       <div class="hero-fig hero-pair">${HCG({ ...WATER, letters: true })}</div></div>
     <div class="two-col">
-      <section class="card"><span class="tag">Objective</span><p>I can read heating and cooling curves and explain where the energy goes during each part.</p></section>
+      <section class="card"><span class="tag">Objective</span><p>I can read heating curves and explain where the energy goes during each part.</p></section>
       <section class="card"><span class="tag">How it works</span><p class="small" style="margin-top:0">Multiple choice, select-all, drag-and-drop, and written answers get <b>one check</b>, and then they lock. Fill-in blanks can be fixed and checked again, but your score counts your <b>first</b> check. Your work saves on this device.</p></section>
     </div>
     <section class="card"><span class="tag">Before you start</span>

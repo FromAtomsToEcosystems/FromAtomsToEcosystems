@@ -123,6 +123,10 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 .eqrow .eqt{font-size:11.5px;color:#41536a;margin-left:6px}.eqrow b{font-size:14px}
 .ptile{display:inline-flex;flex-direction:column;align-items:center;width:62px;border:1.5px solid #9fb3c8;border-radius:6px;padding:2px;line-height:1.1;margin:2px;vertical-align:top}.ptile small{align-self:flex-start;font-size:9px;color:#5b6b86}.ptile b{font-size:18px}.ptile i{font-size:8px;font-style:normal;color:#5b6b86}.ptile em{font-style:normal;font-weight:700;font-size:11px;color:#9a6a00}
 .mmap{display:flex;align-items:center;gap:10px;margin:4px 0}.mmap span{border:2px solid #2b5d9a;border-radius:8px;padding:4px 12px;font-weight:700}.mmap em{font-style:normal;font-size:11px;font-weight:700;color:#9a6a00;text-align:center}
+.npic svg{display:block;width:200px;height:auto}.npic{flex:0 0 auto}
+@media print{.npic svg{width:170px}}
+.npicrow{display:flex;justify-content:flex-end;margin-top:2px}
+.ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
 </style>
 </head>
 <body>
@@ -157,7 +161,7 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 
 <script>
 
-const KEY = 'fate_chem_molar_mass_notes_v1';
+const KEY = 'fate_chem_molar_mass_notes_v4';
 const TEACHER_CODE = 'teacher007';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -295,31 +299,32 @@ const NM = { H: 'Hydrogen', C: 'Carbon', O: 'Oxygen', Na: 'Sodium', Cl: 'Chlorin
 const TILE = e => `<span class="ptile"><small>${ZN[e]}</small><b>${e}</b><i>${NM[e]}</i><em>${AMN[e].toFixed(2)}</em></span>`;
 const P1 = [{ head: true },
  { where: T(1), cue: 'What is a mole?', notes: `
-  <p>A mole is a {{counting}} unit, like a dozen. 1 mole = {{6.02 × 10²³|6.02x10^23|6.02 x 10^23|6.02e23}} particles, called Avogadro's number.</p>
-  <p class="ex yt"><b>Your turn:</b> 1 mole of water has 6.02 × 10²³ water {{molecules}}.</p>` },
+  <div class="side"><div><p>We use {{counting units}} every day: a pair is 2, a dozen is 12, and a ream of paper is 500 sheets. One {{mole}} of anything has {{6.02 × 10²³|6.02 x 10^23|6.02e23}} {{particles|particle}}: 1 mol of carbon atoms, 1 mol of water molecules, or 1 mol of pennies (that would cover Earth many times over!).</p>
+  <p class="ex yt"><b>Your turn:</b> 1 mole of water has 6.02 × 10²³ water {{molecules}}.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><text x='165' y='100' font-size='22' fill='#b45309' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">1 mole = 6.02 × 10²³</text><text x='165' y='140' font-size='12' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>like a dozen, but much bigger</text></svg></div></div>` },
  { where: T(2), cue: 'Where do I find molar mass?', notes: `
-  <div class="side"><div><p>The molar mass of an element is its {{atomic mass}} (the decimal number) in g/mol. Don't use the atomic {{number}}.</p>
+  <div class="side"><div><p>Each element tile shows an {{atomic mass}}, the {{average mass}} of one atom. The {{molar mass}} of an element (the mass of {{1 mole}} of its atoms) is the same number in {{grams per mole}} (g/mol). Don't mix it up with the {{atomic number}}, the whole number that counts {{protons|proton}}.</p>
   <p class="ex yt"><b>Your turn:</b> The molar mass of sodium is {{22.99}} g/mol.</p></div><div>${TILE('C')} ${TILE('Na')}</div></div>` },
  { where: T(3), cue: 'How do I find the molar mass of a compound?', notes: `
-  <p>For each element: number of atoms × atomic {{mass}}. Then {{add}} the subtotals.</p>
+  <p>The molar mass of a {{compound}} is the {{sum}} of the masses of {{all its atoms}}. For each element: {{number of atoms}} × {{atomic mass}}.</p>
   <table class="t mini"><tr><th>H₂O</th><th>Atoms</th><th>× Atomic mass</th><th>= Subtotal</th></tr><tr><td>H</td><td>2</td><td>× 1.01</td><td>= 2.02</td></tr><tr><td>O</td><td>1</td><td>× 16.00</td><td>= 16.00</td></tr><tr><td colspan="3"><b>Molar mass</b></td><td>{{18.02}} g/mol</td></tr></table>
   <p class="ex yt"><b>Your turn:</b> NaCl = 22.99 + 35.45 = {{58.44}} g/mol.</p>` },
  { where: T(4), cue: 'What about parentheses?', notes: `
-  <p>A subscript outside parentheses multiplies everything {{inside}}. Ca(OH)₂ = 40.08 + 2(16.00) + 2(1.01) = 74.10 g/mol.</p>
+  <p>Count atoms exactly like before: a {{subscript}} outside {{parentheses}} multiplies {{everything}} inside. Then multiply each element's number of atoms by its {{atomic mass}} and add.</p>
   <p class="ex yt"><b>Your turn:</b> In Ca(OH)₂ you count {{2|two}} oxygen atoms.</p>` }
 ];
 const P2 = [{ head: true },
  { where: T(5), cue: 'Same count, different mass?', notes: `
-  <div class="side"><div><p>1 mole of any substance has the same {{number}} of particles, but a different {{mass}}, because the particles have different masses.</p>
+  <div class="side"><div><p>One mole of any substance has the {{same number of particles}}. But particles of different substances have {{different masses}}, so one mole of each has a {{different mass}}.</p>
   <p class="ex yt"><b>Your turn:</b> 1 mol of Fe (55.85 g) has {{the same|same}} number of atoms as 1 mol of Al (26.98 g).</p></div><div>${TILE('Fe')} ${TILE('Al')}</div></div>` },
  { where: T(6), cue: 'How do I convert grams and moles?', cueSmall: 'grams ⇄ moles', notes: `
-  <p>Grams → moles: {{divide}} by the molar mass. Moles → grams: {{multiply}} by the molar mass.</p>
+  <div class="side"><div><p>Molar mass is the {{bridge}} between {{grams}} (what you can {{weigh}}) and {{moles}} (how many {{particles}}). Grams → moles: {{divide}} by the molar mass. Moles → grams: {{multiply}} by the molar mass.</p>
   <div class="mmap"><span>grams</span><em>÷ molar mass →<br>← × molar mass</em><span>moles</span></div>
-  <p class="ex yt"><b>Your turn:</b> 36.04 g of H₂O ÷ 18.02 g/mol = {{2.00|2|2.0}} mol.</p>` },
+  <p class="ex yt"><b>Your turn:</b> 36.04 g of H₂O ÷ 18.02 g/mol = {{2.00|2|2.0}} mol.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><circle cx='179.76' cy='100.0' r='9' fill='#f1f5f9' stroke='#0f172a' stroke-width='1.2'/><circle cx='157.62' cy='112.78253495985831' r='9' fill='#f1f5f9' stroke='#0f172a' stroke-width='1.2'/><circle cx='157.62' cy='87.21746504014169' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><text x='165' y='175' font-size='18' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">H₂O</text><circle cx='30' cy='205' r='6' fill='#f1f5f9' stroke='#0f172a' stroke-width='1'/><text x='40' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>H</text><circle cx='100' cy='205' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1'/><text x='110' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>O</text></svg></div></div>` },
  { where: T(7), cue: 'Is mass conserved in equations?', notes: `
-  <p>Coefficients tell you moles. Total mass of reactants = total mass of {{products}}. 2H₂ + O₂ → 2H₂O: 4.04 g + 32.00 g = {{36.04}} g.</p>` },
+  <p>In a balanced equation, the {{coefficients|coefficient}} tell you {{moles|mole}}. Multiply each by its {{molar mass}} and the {{total mass}} of the {{reactants|reactant}} equals the total mass of the {{products|product}}, because atoms are {{conserved}}.</p>` },
  { where: T(8), cue: 'How do I spot the mistake?', cueSmall: 'Spot the mistake', notes: `
-  <p class="ex"><b>Example:</b> "H₂O = 1.01 + 16.00 = 17.01." Fix: H has {{2|two}} atoms, so 18.02. <span class="yti"><b>Your turn:</b></span> "36.04 g × 18.02 = 649 mol." Fix: {{divide}} instead.</p>` }
+  <div class="side"><div><p>When you check a molar mass or a conversion, ask: Did they use the {{atomic mass}} (not the {{atomic number}})? Did they multiply by every {{subscript}} and by the subscript outside {{parentheses|parenthese}}? For grams → moles, did they divide?</p>
+  <p class="ex"><b>Example:</b> "H₂O = 1.01 + 16.00 = 17.01." Fix: H has {{2|two}} atoms, so 18.02. <span class="yti"><b>Your turn:</b></span> "36.04 g × 18.02 = 649 mol." Fix: divide instead.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><circle cx='179.76' cy='100.0' r='9' fill='#f1f5f9' stroke='#0f172a' stroke-width='1.2'/><circle cx='157.62' cy='112.78253495985831' r='9' fill='#f1f5f9' stroke='#0f172a' stroke-width='1.2'/><circle cx='157.62' cy='87.21746504014169' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><text x='165' y='175' font-size='18' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">H₂O</text><circle cx='30' cy='205' r='6' fill='#f1f5f9' stroke='#0f172a' stroke-width='1'/><text x='40' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>H</text><circle cx='100' cy='205' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1'/><text x='110' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>O</text></svg></div></div>` }
 ];
 
 let blankId = 0; const BLANKS = [];
@@ -332,13 +337,13 @@ function blanksIn(html, sec) {
 }
 let secN = 0;
 /* word bank: this section's answers, each once, in a mixed-up order */
-function wordBank(n) {
+function wordBank(n) { return '';
   const seen = new Set(), words = [];
   BLANKS.filter(b => b.sec === n).forEach(b => { const k = b.ans.toLowerCase(); if (!seen.has(k)) { seen.add(k); words.push(b.ans); } });
   const h = w => [...w].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7);
   words.sort((x, y) => h(x) - h(y));
   const rep = BLANKS.filter(b => b.sec === n).length > words.length;
-  return words.length ? `<div class="wb"><b>Word bank:</b> ${words.map(w => `<span>${w}</span>`).join('')}${rep ? '<i>(some words are used more than once)</i>' : ''}</div>` : '';
+  return words.length ? `` : '';
 }
 function build(el, rows) {
   $('#' + el).innerHTML = rows.map(r => r.head ? `<div class="cue colhead">Questions / Cues</div><div class="notes colhead">Notes</div>`

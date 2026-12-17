@@ -119,6 +119,21 @@ body.key .keyonly{display:block!important}.keyonly{display:none;color:var(--teal
 .drop{min-height:42px;border:2px dashed var(--line2);border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.82rem;color:var(--muted);padding:3px}
 .drop.over{border-color:var(--sky);background:rgba(108,184,255,.12)}
 .drop.right{border-color:var(--teal);background:rgba(63,214,160,.12)} .drop.wrong{border-color:var(--red);background:rgba(255,127,134,.1)}
+
+.cerwait{background:rgba(255,207,90,.12);border:1px solid var(--amber);color:var(--ink);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:.92rem}
+.cerbox2{border:1px solid var(--line2);border-left:5px solid var(--sky);border-radius:10px;padding:12px 14px;margin:10px 0;background:var(--panel2);color:var(--ink)}
+.cerbox2 h3{margin:0 0 6px;font-size:1.05rem}.cerbox2 h4{margin:14px 0 4px;color:var(--amber)}
+.cerlab{font-weight:700;margin-top:6px}.cerresp{white-space:pre-wrap;background:var(--bg2);border:1px dashed var(--line2);border-radius:8px;padding:6px 10px;margin:4px 0 8px;font-size:.92rem}
+.cermodel,.cerwords{user-select:none;-webkit-user-select:none;background:rgba(108,184,255,.12);border:1px solid rgba(108,184,255,.4);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:.92rem}
+.cerwords{background:var(--bg2);border-color:var(--line2)}.cerwrow{margin-top:6px}.cerwl{font-weight:700;margin-right:6px;color:var(--sky)}
+.cerchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}.cerchip{font-size:.8rem;padding:1px 9px;border-radius:999px;background:var(--panel);border:1px solid var(--line2)}
+.cermuted{color:var(--muted);font-size:.85rem}
+.cersg{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line2);border-radius:8px;padding:7px 10px;margin:6px 0;font-size:.92rem;background:var(--bg2)}
+.cersgb{display:flex;gap:6px}.sgb{font:inherit;font-size:.85rem;font-weight:700;border:2px solid var(--line2);background:var(--panel);border-radius:8px;padding:4px 9px;cursor:pointer;color:var(--ink)}
+.sgb.on.yes{background:var(--teal);border-color:var(--teal);color:#06231a}.sgb.on.no{background:var(--red);border-color:var(--red);color:#2a0608}.sgb:disabled{cursor:default;opacity:.8}.sgb.on:disabled{opacity:1}
+@media (max-width:640px){.cersg{grid-template-columns:1fr}}
+.cerfixnote{background:rgba(255,207,90,.12);border-left:4px solid var(--amber);border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:.9rem;color:var(--ink)}
+body.cerfix .qfoot [data-q]{display:none}
 </style>
 <style id="nolock">#tEndLock,#endLockBtn,#unlockInfo{display:none!important}</style>
 </head>
@@ -312,7 +327,7 @@ function scoreQ(q) {
   if (q.type === 'two') { const per = [a.A === q.A.a ? 1 : 0, a.B === q.B.a ? 1 : 0]; return { pts: per[0] + per[1], max: 2, per }; }
   if (q.type === 'multi') { const pick = Array.isArray(a) ? a : [], hit = pick.filter(i => q.a.includes(i)).length, bad = pick.filter(i => !q.a.includes(i)).length;
     const pts = Math.max(0, Math.round((hit - bad) / q.a.length * q.pts * 2) / 2); return { pts, max: q.pts, per: [] }; }
-  if (q.type === 'cer') { const per = q.parts.map(p => { const t = normT(a[p.name]); const hits = p.groups.filter(g => g.some(k => t.includes(k.toLowerCase()))).length; return hits >= p.need ? 1 : 0; }); return { pts: per.reduce((x, y) => x + y, 0), max: q.parts.length, per }; }
+  if (q.type === 'cer') { const per = q.parts.map(p => { const t = normT(a[p.name]); const hits = p.groups.filter(g => g.some(k => t.includes(k.toLowerCase()))).length; return hits >= Math.max(1, Math.ceil(p.need / 2)) ? 1 : 0; }); return { pts: per.reduce((x, y) => x + y, 0), max: q.parts.length, per }; }
   if (q.type === 'nums') { const per = q.blanks.map(b => numOK(b, a[b.id]) ? 1 : 0); const pts = Math.round(per.reduce((x, y) => x + y, 0) / q.blanks.length * q.pts * 2) / 2; return { pts, max: q.pts, per }; }
   return { pts: 0, max: 0, per: [] };
 }
@@ -325,8 +340,58 @@ function optBtns(name, opts, cur, correct, locked) {
   const key = document.body.classList.contains('key');
   return `<div class="opts">${__ord(LESSON_ID + name, opts).map((i, pos) => { const o = opts[i]; const cls = locked ? (i === correct ? 'right' : (i === cur ? 'wrong' : '')) : (cur === i ? 'sel' : ''); return `<button type="button" class="opt ${cls} ${key && i === correct && !locked ? 'right' : ''}" data-opt="${name}" data-i="${i}" ${locked ? 'disabled' : ''}><span class="L">${LET[pos]}</span><span>${o}</span></button>`; }).join('')}</div>`;
 }
+
+/* ---------- CER: model answer, self-grade, one fix without the model ---------- */
+function cerIdx() { return QS.findIndex(q => q.type === 'cer'); }
+function cerPending() { return !!(S.done && S.cer && S.cer.stage !== 'done'); }
+function cerEditing() { return !!(S.done && S.cer && S.cer.stage === 'edit'); }
+const NOCOPY = 'oncopy="return false" oncut="return false" oncontextmenu="return false" ondragstart="return false"';
+const cerW = x => (typeof subsW === 'function' ? subsW(x) : x);
+function cerFixNote(q) {
+  const miss = q.parts.filter((p, k) => S.cer.self[k] === false).map(p => p.name);
+  return `<div class="qhead">Question ${cerIdx() + 1} of ${QS.length} · Fix your answer</div><p class="qtext">${q.q}</p><div class="cerfixnote"><b>Fix your answer.</b> The model answer is hidden now, so use what you remember and the tabs on the left. ${miss.length ? `You said you missed something in your <b>${miss.join('</b> and <b>')}</b>.` : 'Make your answer stronger.'} Copy and paste are turned off.</div>`;
+}
+function renderCERPanel() {
+  const ci = cerIdx(), q = QS[ci], c = S.cer, n = q.parts.length, r = S.result;
+  const allSelf = c.self.every(v => v !== null), nSelf = c.self.filter(v => v === true).length;
+  let h = `<div class="qnav">${QS.map((qq, k) => `<button type="button" class="qdot" data-q="${k}">Q${k + 1}</button>`).join('')}<button type="button" class="qdot cur" data-q="res">Score</button></div>
+    <h2 style="margin:4px 0 8px">Turned in</h2>
+    <p class="cerwait">Finish <b>Question ${ci + 1}</b> below to see your total score and send it to your teacher.</p>
+    <div class="cerbox2"><h3>Question ${ci + 1}: Claim, evidence, reasoning</h3><p class="qtext">${q.q}</p>
+    <div class="cerlab">Your answer</div><div class="cerresp">${q.parts.map(p => `<b>${p.name}:</b> ${esc(c.first[p.name] || '(blank)')}`).join('<br>')}</div>
+    <div class="cermodel" ${NOCOPY}><b>Model answer</b> <span class="cermuted">(study it now: it will be hidden when you fix your answer)</span><br>${cerW(q.why)}</div>
+    <div class="cerwords" ${NOCOPY}><b>Key ideas and words a strong answer uses</b>${q.parts.map(p => `<div class="cerwrow"><span class="cerwl">${p.name}:</span><span>${cerW(p.look)}</span><span class="cerchips">${p.groups.map(g => `<span class="cerchip">${esc(g.slice(0, 3).join(' / '))}</span>`).join('')}</span></div>`).join('')}</div>
+    <h4>Step 1: Grade yourself</h4><p class="cermuted" style="margin:0 0 6px">Compare your answer with the model. Be honest: this is how you find what to fix.</p>
+    ${q.parts.map((p, k) => `<div class="cersg"><div><b>${p.name}:</b> ${cerW(p.look)}</div><div class="cersgb"><button type="button" class="sgb ${c.self[k] === true ? 'on yes' : ''}" data-self="${k}:1" aria-pressed="${c.self[k] === true}" ${c.stage !== 'self' ? 'disabled' : ''}>✓ I had this</button><button type="button" class="sgb ${c.self[k] === false ? 'on no' : ''}" data-self="${k}:0" aria-pressed="${c.self[k] === false}" ${c.stage !== 'self' ? 'disabled' : ''}>✗ I missed this</button></div></div>`).join('')}`;
+  if (allSelf) h += `<p><b>Your self-grade:</b> ${nSelf} / ${n}. <b>Key-idea check:</b> ${c.firstPts} / ${n}.</p>
+    <h4>Step 2: Fix your answer</h4><p class="cermuted" style="margin:0 0 8px">You get one chance to fix it. The model answer and the key words will be hidden while you write, and copy and paste are turned off.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="cerFix">Fix my answer</button><button class="btn" type="button" id="cerKeep">My answer is complete, keep it</button></div>`;
+  else h += `<p class="cermuted"><b>Mark all ${n} lines</b> to unlock fixing your answer.</p>`;
+  $('#qpanel').innerHTML = h + '</div>';
+}
+function cerDoneNote() {
+  if (!S.cer || S.cer.stage !== 'done') return; const ci = cerIdx(), q = QS[ci], n = q.parts.length, nSelf = S.cer.self.filter(v => v === true).length;
+  const p = document.createElement('div'); p.className = 'cerwait';
+  p.innerHTML = `<b>Question ${ci + 1} (CER):</b> first try ${S.cer.firstPts} / ${n}${S.cer.fixed ? `, after fixing <b>${S.result.per[ci].pts} / ${n}</b>` : ' (kept as is)'}. You graded yourself ${nSelf} / ${n}.`;
+  const big = $('#qpanel .big'); if (big && big.nextSibling) big.parentNode.insertBefore(p, big.nextSibling.nextSibling); else $('#qpanel').appendChild(p);
+}
+function cerFinish(fixed) {
+  const ci = cerIdx();
+  if (fixed) { const sc = scoreQ(QS[ci]); S.result.per[ci] = { pts: sc.pts, max: sc.max }; S.result.pts = S.result.per.reduce((x, y) => x + y.pts, 0); }
+  S.cer.stage = 'done'; S.cer.fixed = !!fixed; S.lockActive = false; document.body.classList.remove('cerfix'); save(true); endFull(); renderScore(); send();
+}
+document.addEventListener('click', e => {
+  if (!S.cer) return;
+  const sb = e.target.closest('[data-self]'); if (sb && S.cer.stage === 'self') { const [k, v] = sb.dataset.self.split(':'); S.cer.self[+k] = v === '1'; if (S.cer.self.every(x => x !== null)) S.cer.stage = 'fix'; save(true); renderCERPanel(); return; }
+  if (e.target.closest('#cerFix') && S.cer.stage === 'fix') { S.cer.stage = 'edit'; S.lockActive = true; save(true); renderQ(); startLock(); window.scrollTo(0, 0); return; }
+  if (e.target.closest('#cerKeep') && S.cer.stage === 'fix') { cerFinish(false); return; }
+  if (e.target.closest('#cerSave') && S.cer.stage === 'edit') { confirmBox('Save your fix?', 'This is your only chance to change this answer.', () => cerFinish(true)); return; }
+}, true);
+['paste', 'drop'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('[data-cer]')) e.preventDefault(); }, true));
 function renderQ() {
-  const i = S.cur, q = QS[i], a = S.ans[q.id], locked = S.done, key = document.body.classList.contains('key');
+  if (cerEditing()) S.cur = cerIdx();
+  document.body.classList.toggle('cerfix', cerEditing());
+  const i = S.cur, q = QS[i], a = S.ans[q.id], locked = S.done && !(q.type === 'cer' && cerEditing()), key = document.body.classList.contains('key');
   let h = `<div class="qnav">${QS.map((qq, k) => `<button type="button" class="qdot ${k === i ? 'cur' : ''} ${answered(k) ? 'ans' : ''}" data-q="${k}">Q${k + 1}</button>`).join('')}${S.done ? '<button type="button" class="qdot" data-q="res">Score</button>' : ''}</div>`;
   h += `<div class="qhead">Question ${i + 1} of ${QS.length} · ${q.kind}</div><p class="qtext">${q.q}</p>`;
   if (q.type === 'match') {
@@ -346,15 +411,17 @@ function renderQ() {
     h += q.blanks.map((b, k) => `<div class="numrow"><div>${b.label}</div><div class="in"><input type="text" inputmode="decimal" autocomplete="off" aria-label="${esc(b.label.replace(/<[^>]+>/g, ''))}" data-num="${q.id}:${b.id}" value="${esc(cur[b.id] || '')}" class="${locked ? (sc.per[k] ? 'right' : 'wrong') : ''}" ${locked ? 'readonly' : ''}><span class="u">${b.unit}</span></div></div>${(key || locked) ? `<div class="keyonly" style="${locked ? 'display:block' : ''}">Answer: ${b.show || b.ans} ${b.unit}</div>` : ''}`).join('');
     h += `<label style="display:block;font-size:.82rem;color:var(--muted);margin:10px 0 3px" for="work-${q.id}">Show your work (not graded, but your teacher can see it)</label><textarea class="workbox" id="work-${q.id}" data-work="${q.id}" ${locked ? 'readonly' : ''}>${esc((S.work || {})[q.id] || '')}</textarea>`;
   } else if (q.type === 'cer') {
+    if (cerEditing()) h = cerFixNote(q);
     h += `<div class="cer">${q.parts.map(p => `<label for="cer-${p.name}">${p.name} <span>${p.help}</span></label><textarea id="cer-${p.name}" data-cer="${p.name}" ${locked ? 'readonly' : ''}>${esc((a || {})[p.name] || '')}</textarea>${key ? `<div class="keyonly">Look for: ${p.look}</div>` : ''}`).join('')}</div>`;
   }
   if (locked) { const sc = scoreQ(q); h += `<div class="result ${sc.pts === sc.max ? 'good' : sc.pts > 0 ? 'part' : 'bad'}"><b>${sc.pts} / ${sc.max} points.</b> ${q.type === 'cer' ? q.parts.map((pp, k) => `${pp.name} ${sc.per[k] ? '✓' : '✗'}`).join(' · ') + '<br>' : ''}${subsW(q.why)}</div>`; }
   const all = QS.every((qq, k) => answered(k));
   h += `<div class="qfoot"><button class="btn" type="button" data-q="${i - 1}" ${i === 0 ? 'disabled' : ''}>Back</button>${i < QS.length - 1 ? `<button class="btn primary" type="button" data-q="${i + 1}">Next</button>` : ''}
-    ${S.done ? '' : `<button class="btn teal" type="button" id="turnIn" ${all ? '' : 'disabled'}>Turn in</button><span id="ansCount" style="font-size:.82rem;color:var(--muted)">${all ? 'All answered. You won\u2019t see your score until you turn it in.' : `${nAnswered()} of ${QS.length} answered`}</span>`}</div>`;
+    ${cerEditing() ? '<button class="btn teal" type="button" id="cerSave">Save my fix</button><span style="font-size:.82rem;color:var(--muted)">You get one chance to fix it.</span>' : S.done ? '' : `<button class="btn teal" type="button" id="turnIn" ${all ? '' : 'disabled'}>Turn in</button><span id="ansCount" style="font-size:.82rem;color:var(--muted)">${all ? 'All answered. You won\u2019t see your score until you turn it in.' : `${nAnswered()} of ${QS.length} answered`}</span>`}</div>`;
   $('#qpanel').innerHTML = h;
 }
-function renderScore() {
+function renderScore() { if (cerPending()) { renderCERPanel(); return; } renderScore0(); cerDoneNote(); }
+function renderScore0() {
   const r = S.result;
   $('#qpanel').innerHTML = `<div class="qnav">${QS.map((qq, k) => `<button type="button" class="qdot" data-q="${k}">Q${k + 1}</button>`).join('')}<button type="button" class="qdot cur" data-q="res">Score</button></div>
     <h2 style="margin:4px 0 8px">Turned in</h2><div class="big">${r.pts}<span style="font-size:1.1rem;color:var(--muted)"> / ${r.max}</span></div>
@@ -384,7 +451,7 @@ document.addEventListener('input', e => {
   const w = e.target.closest('[data-work]'); if (w) { S.work = S.work || {}; S.work[w.dataset.work] = w.value; clearTimeout(save.T); save.T = setTimeout(save, 600); }
 });
 function refreshAnswered() { clearTimeout(refreshAnswered.T); refreshAnswered.T = setTimeout(() => { save(); const dots = $$('.qdot'); dots[S.cur] && dots[S.cur].classList.toggle('ans', answered(S.cur)); const tb = $('#turnIn'); if (tb) tb.disabled = !QS.every((qq, k) => answered(k)); const c = $('#ansCount'); if (c) c.textContent = QS.every((qq, k) => answered(k)) ? 'All answered. You won\u2019t see your score until you turn it in.' : `${nAnswered()} of ${QS.length} answered`; }, 400); }
-document.addEventListener('input', e => { const t = e.target.closest('[data-cer]'); if (t && !S.done) { const q = QS[S.cur]; S.ans[q.id] = S.ans[q.id] || {}; S.ans[q.id][t.dataset.cer] = t.value; clearTimeout(save.T); save.T = setTimeout(() => { save(); const dots = $$('.qdot'); dots[S.cur] && dots[S.cur].classList.toggle('ans', answered(S.cur)); const tb = $('#turnIn'); if (tb) tb.disabled = !QS.every((qq, k) => answered(k)); }, 500); } });
+document.addEventListener('input', e => { const t = e.target.closest('[data-cer]'); if (t && (!S.done || cerEditing())) { const q = QS[S.cur]; S.ans[q.id] = S.ans[q.id] || {}; S.ans[q.id][t.dataset.cer] = t.value; clearTimeout(save.T); save.T = setTimeout(() => { save(); const dots = $$('.qdot'); dots[S.cur] && dots[S.cur].classList.toggle('ans', answered(S.cur)); const tb = $('#turnIn'); if (tb) tb.disabled = !QS.every((qq, k) => answered(k)); }, 500); } });
 
 /* ---------- turn in, Sheets, CSV ---------- */
 function body() {
@@ -405,7 +472,7 @@ function send() {
 }
 function turnIn() {
   const per = QS.map(scoreQ); S.result = { pts: per.reduce((x, y) => x + y.pts, 0), max: per.reduce((x, y) => x + y.max, 0), per: per.map(x => ({ pts: x.pts, max: x.max })) };
-  S.done = true; S.lockActive = false; save(true); endFull(); renderScore(); send();
+  S.done = true; S.lockActive = false; if (cerIdx() >= 0) S.cer = { stage: 'self', first: JSON.parse(JSON.stringify(S.ans[QS[cerIdx()].id] || {})), firstPts: S.result.per[cerIdx()].pts, self: QS[cerIdx()].parts.map(() => null) }; save(true); endFull(); renderScore(); if (!cerPending()) send();
 }
 
 /* ---------- sign in ---------- */
@@ -432,7 +499,7 @@ $('#notMeBtn').addEventListener('click', () => { cloudPush(); S = fresh(); try {
 
 /* ---------- lockdown ---------- */
 let unlocking = false;
-const live = () => LOCK_ON && S.student && S.lockActive && !S.preview && !S.done;
+const live = () => LOCK_ON && S.student && S.lockActive && !S.preview && (!S.done || cerEditing());
 const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 function endFull() { try { if (isFull()) { unlocking = true; (document.exitFullscreen || document.webkitExitFullscreen).call(document); setTimeout(() => { unlocking = false; }, 600); } } catch (e) {} }
 function startLock() { if (!live()) return; if (S.locked) { showLock(); return; } if (!isFull()) $('#gateOv').hidden = false; }

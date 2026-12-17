@@ -92,6 +92,11 @@ table.t th{background:var(--soft)}
 .tile.ion.pos{border-color:#2f6fd1;color:#2f6fd1}.tile.ion.neg{border-color:#c0267a;color:#c0267a}.tile.ion.neu{border-color:#b5610e;color:#b5610e}.tile.ion.long{font-size:9.5px}
 .yt-inline b{color:#b5610e}
 .tile.ion .lab{white-space:nowrap}
+.wb{margin-top:3px;font-size:10.5px;color:#41536a;display:flex;flex-wrap:wrap;gap:3px 5px;align-items:center}.wb b{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#5b6b7a}.wb span{border:1px solid #c9d4df;border-radius:999px;padding:0 6px;background:#f7fafc}.wb i{font-size:10px}
+.npic svg{display:block;width:200px;height:auto}.npic{flex:0 0 auto}
+@media print{.npic svg{width:170px}}
+.npicrow{display:flex;justify-content:flex-end;margin-top:2px}
+.ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
 </style>
 </head>
 <body>
@@ -130,7 +135,7 @@ table.t th{background:var(--soft)}
 
 <script>
 const TEACHER_CODE="Austin";
-const KEY="fate_chem_u2_ions_cornell_v1";
+const KEY="fate_chem_u2_ions_cornell_v4";
 const T=(lab,k,sec)=>`<div class="where"><span class="tile ion ${k}"><i>${sec}</i><span class="lab">${lab}</span></span>Section ${sec}</div>`;
 const GT=`<table class="t"><tr><th>Group</th><th>1</th><th>2</th><th>13</th><th>14</th><th>15</th><th>16</th><th>17</th><th>18</th></tr><tr><td>Ion charge</td><td>{{1+|+1}}</td><td>{{2+|+2}}</td><td>{{3+|+3}}</td><td>{{shares|share}}</td><td>{{3−|3-|-3}}</td><td>{{2−|2-|-2}}</td><td>{{1−|1-|-1}}</td><td>{{none|0}}</td></tr></table>`;
 /* ---------- drawing practice: click the faint spots to place electrons ---------- */
@@ -156,47 +161,52 @@ function clearDots(id){if(keyOn)return;Object.keys(dots).filter(k=>k.startsWith(
 const P1=[
  {head:true},
  {where:T("Ne","neu",1),cue:"What is the octet rule?",notes:`
-  <p>Atoms are most stable when their outer shell is {{full}}. For most atoms, full means {{8}} electrons. This is the {{octet}} rule.</p>
-  <p>The {{noble gases}} (group 18) already have full outer shells, so they almost never react.</p>
+  <p>You already know that {{valence electrons}} are the electrons in an atom's {{outermost shell}}. Atoms are most {{stable}} when that outer shell is full. For most atoms, full means {{8 electrons|8}}. This is called the {{octet rule}}. (Octet means a group of {{eight}}.) The {{noble gases}} in group 18 already have full outer shells, so they almost {{never react}}.</p>
+  
   <p class="ex"><b>Example:</b> Neon is 2, 8. Its outer shell has {{8}} electrons, so it is stable.</p>
   <p class="ex yt"><b>Your turn:</b> Argon is 2, 8, 8. Is its outer shell full? {{yes}}</p>`},
  {where:T("Na<sup>+</sup>","pos",2),cue:"What is an ion, and how do you find its charge?",notes:`
-  <p>An ion is an atom that has gained or lost {{electrons}}. The number of {{protons}} never changes.</p>
-  <p>Charge = {{protons}} − {{electrons}}. Losing electrons makes a {{positive}} ion; gaining electrons makes a {{negative}} ion.</p>
+  <p>An {{ion}} is an atom with an {{electric charge}}. It forms when an atom {{gains or loses|gains}} electrons. The {{protons|proton}} never change: changing the protons would make a {{different element}}. A sodium atom has 11 protons and 11 electrons, so its charge is {{0}}.</p>
+  
   <p class="ex"><b>Example:</b> 11 protons and 10 electrons: 11 − 10 = {{+1|1+}}. This is Na⁺.</p>
   <p class="ex yt"><b>Your turn:</b> 35 protons and 36 electrons: charge = {{−1|-1|1-|1−}}.</p>`},
  {where:T("Mg<sup>2+</sup>","pos",3),cue:"Will an atom lose or gain electrons?",notes:`
-  <p>Metals have only {{1, 2, or 3|1-3|1 to 3}} valence electrons, so they {{lose}} them. The empty shell goes away, and the shell underneath is already {{full}}.</p>
-  <p>Nonmetals have {{5, 6, or 7|5-7|5 to 7}} valence electrons, so they {{gain}} a few to reach 8. Gained electrons go in the {{class}} order.</p>
+  <p>Atoms take the {{easiest path}} to a full outer shell. Metals have only 1, 2, or 3 valence electrons, so they {{lose}} them. The {{empty shell}} disappears, and the full shell underneath becomes the {{new outer shell}}. Nonmetals have 5, 6, or 7 valence electrons, so they {{gain}} just enough to reach {{8}}.</p>
+  
   <p class="ex"><b>Example:</b> Sodium (2, 8, 1) loses {{1}} → Na⁺ ({{2, 8|2,8}}). Chlorine (2, 8, 7) gains {{1}} → Cl⁻ ({{2, 8, 8|2,8,8}}).</p>
   <div class="side"><div><p class="ex yt"><b>Your turn:</b> Phosphorus (2, 8, 5) will {{gain}} {{3}} electrons and become P³⁻.</p><p class="small"><b>Draw it:</b> Click the spots to draw P³⁻ (phosphorus: atomic number 15, mass 30.974). Fill the outer shell to 8 in the class order.</p></div>${drawBox('P3','Draw P³⁻')}</div>`},
  {where:T("Al<sup>3+</sup>","pos",4),cue:"How can the periodic table predict an ion's charge?",notes:`
-  <p>Elements in the same {{group}} form ions with the same charge.</p>${GT}
+  <p>Elements in the same {{group}} have the same number of {{valence electrons}}, so they form ions with the same {{charge}}. Groups 1, 2, and 13 form {{1+}}, {{2+}}, and {{3+}} ions. Groups 15, 16, and 17 form {{3−|3-}}, {{2−|2-}}, and {{1−|1-}} ions.</p>${GT}
   <p class="ex"><b>Example:</b> Calcium is in group 2, so it forms {{Ca²⁺|Ca2+}}.</p>
   <p class="ex yt"><b>Your turn:</b> Iodine is in group 17, so it forms an ion with a charge of {{1−|1-|-1}}.</p>`}
 ];
 const P2=[
  {head:true},
  {where:T("O<sup>2−</sup>","neg",5),cue:"How do you write and name ions?",notes:`
-  <p>Symbol: write the {{number}} first, then the {{sign}} (Mg²⁺). If the charge is 1, write just the sign (Na⁺).</p>
-  <p>Positive ions keep the element's {{name}} (sodium ion). Negative ions end in {{-ide|ide}}.</p>
+  <p>Symbols: write the element's symbol with the charge at the top right: the number first, then the {{sign}}. If the charge is 1, just write the sign: Na⁺ and Cl⁻.</p><p>Names: positive ions keep the element's {{name}}. Negative ions change the ending to {{-ide|ide}}: Cl⁻ is {{chloride}} and O²⁻ is {{oxide}}.</p>
+  
   <p class="ex"><b>Example:</b> O²⁻ is called {{oxide}}.</p>
   <p class="ex yt"><b>Your turn:</b> Br⁻ is called {{bromide}}.</p>`},
  {where:T("S<sup>2−</sup>","neg",6),cue:"How do you draw a Bohr model of an ion?",notes:`
-  <p>Keep the same {{nucleus}}. For a positive ion, remove the outer electrons and do not draw the {{empty}} shell. For a negative ion, fill the outer shell to {{8}}. Put {{brackets}} around the model and write the {{charge}} at the top right.</p>
+  <p>An ion's Bohr model has the {{same nucleus}} as the atom: same protons, same neutrons. {{Positive ion}}: remove the {{outer shell}}'s electrons. That shell is empty, so don't draw it. {{Negative ion}}: add electrons to fill the outer shell to {{8}}, using the class order. Put {{brackets|bracket}} around the model and write the {{charge}} at the top right.</p>
   <p class="ex"><b>Example:</b> Mg²⁺: 12 p⁺, 12 n⁰, {{10}} electrons, arranged {{2, 8|2,8}}.</p>
   <div class="side"><div><p class="ex yt"><b>Your turn:</b> F⁻: 9 p⁺, 10 n⁰, {{10}} electrons, arranged {{2, 8|2,8}}.</p><p class="small"><b>Draw it:</b> Click the spots to draw F⁻ (fluorine: atomic number 9, mass 18.998). Then fill in the nucleus and charge.</p></div>${drawBox('F1','Draw F⁻')}</div>`},
  {where:T("K<sup>+</sup>","pos",7),cue:"How are ions like noble gases?",notes:`
-  <p>Ions often have the same electron arrangement as a {{noble gas}}. Example: Na⁺ (2, 8) matches {{neon}}. <span class="yt-inline"><b>Your turn:</b></span> Cl⁻ (2, 8, 8) matches {{argon}}.</p>`},
+  <p>When atoms form ions, they end up with the same electron {{arrangement}} as a {{noble gas}}. They're still different from each other and from the noble gas, because each has its own number of {{protons}}. Watch for mistakes: changing the number of protons, the wrong {{sign}} (losing electrons makes a {{positive}} ion), or drawing the empty outer shell on a positive ion.</p><p class="ex yt"><span class="yt-inline"><b>Your turn:</b></span> Cl⁻ (2, 8, 8) matches {{argon}}.</p>`},
  {where:T("MgCl₂","neu long",8),cue:"How many of each ion make a compound?",notes:`
-  <p>An ionic compound has no overall {{charge}}, so the total positive charge must {{equal}} the total negative charge.</p>
+  <p>Positive metal ions and negative nonmetal ions {{attract}} each other and stick together. Together they form an {{ionic compound}}, like table salt. An ionic compound has {{no overall charge}}, so the {{total positive charge}} must equal the {{total negative charge}}. One Cl⁻ only cancels half of the +2, so you need 1 Mg²⁺ and {{2 Cl⁻|2}}. The formula is {{MgCl₂|mgcl2}}.</p>
   <p class="ex"><b>Example:</b> Mg²⁺ (+2) and Cl⁻ (−1): {{1}} Mg²⁺ and {{2}} Cl⁻ make MgCl₂.</p>
   <p class="ex yt"><b>Your turn:</b> Al³⁺ and O²⁻: {{2}} Al³⁺ and {{3}} O²⁻ (total +6 and −6).</p>`}
 ];
 let blankId=0;const BLANKS=[];
+let WBSEC=0;
+function wordBank(n){ return '';const seen=new Set(),words=[];BLANKS.filter(b=>b.sec===n).forEach(b=>{const k=b.ans.toLowerCase();if(!seen.has(k)){seen.add(k);words.push(b.ans);}});
+ const h=w=>[...w].reduce((t,c)=>(t*31+c.charCodeAt(0))%9973,7);words.sort((x,y)=>h(x)-h(y));
+ const rep=BLANKS.filter(b=>b.sec===n).length>words.length;
+ return words.length?``:"";}
 function blanksIn(html){
  return html.replace(/\{\{([^}]+)\}\}/g,(m,a)=>{
-  const alts=a.split("|"),id="b"+(blankId++);BLANKS.push({id,ans:alts[0]});
+  const alts=a.split("|"),id="b"+(blankId++);BLANKS.push({id,ans:alts[0],sec:WBSEC});
   const w=Math.max(4,alts[0].length+2);
   return `<input class="b" id="${id}" style="width:${w}ch" aria-label="Blank" autocomplete="off">`;
  });
@@ -204,7 +214,7 @@ function blanksIn(html){
 function build(el,rows){
  document.getElementById(el).innerHTML=rows.map(r=>r.head
   ?`<div class="cue colhead">Questions / Cues</div><div class="notes colhead">Notes</div>`
-  :`<div class="cue">${r.where||""}${r.cue}${r.cueSmall?`<small>${r.cueSmall}</small>`:""}</div><div class="notes">${blanksIn(r.notes)}</div>`).join("");
+  :`<div class="cue">${r.where||""}${r.cue}${r.cueSmall?`<small>${r.cueSmall}</small>`:""}</div><div class="notes">${(WBSEC++,blanksIn(r.notes))}${wordBank(WBSEC)}</div>`).join("");
 }
 build("p1",P1);build("p2",P2);
 let saveTimer;

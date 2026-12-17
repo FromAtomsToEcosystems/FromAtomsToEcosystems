@@ -127,6 +127,10 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 .nbridge{margin:4px 0;font-size:13px}.nbridge s{text-decoration-color:#e05252;text-decoration-thickness:1.5px}
 .nmap{width:330px;height:auto;display:block}
 .ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
+.npic svg{display:block;width:200px;height:auto}.npic{flex:0 0 auto}
+@media print{.npic svg{width:170px}}
+.npicrow{display:flex;justify-content:flex-end;margin-top:2px}
+.ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
 </style>
 </head>
 <body>
@@ -161,7 +165,7 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 
 <script>
 
-const KEY = 'fate_chem_comparing_bond_types_notes_v1';
+const KEY = 'fate_chem_comparing_bond_types_notes_v4';
 const TEACHER_CODE = 'teacher007';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -305,23 +309,25 @@ const BR2 = (start, f1, f2, ans) => `<div class="nbridge">${start} × ${f1} × $
 const CMP = `<svg viewBox="0 0 180 78" width="176" height="76"><text x="45" y="9" font-size="7" font-weight="700" text-anchor="middle" fill="#334155">ionic crystal</text><text x="135" y="9" font-size="7" font-weight="700" text-anchor="middle" fill="#334155">metal</text>${[0,1,2].map(r=>[0,1,2,3].map(c=>`<circle cx="${20+c*16+(r===0?10:0)}" cy="${22+r*16}" r="6.5" fill="${(r+c+(r===0?1:0))%2===0?'#e05252':'#2563eb'}"/>`).join('')).join('')}${[0,1,2].map(r=>[0,1,2,3].map(c=>`<circle cx="${110+c*16+(r===0?10:0)}" cy="${22+r*16}" r="6.5" fill="#c48a10"/>`).join('')).join('')}${[0,1,2,3,4,5,6,7].map(k=>`<circle cx="${106+(k*29)%60}" cy="${16+(k*13)%40}" r="1.6" fill="#1f7aa8"/>`).join('')}<text x="45" y="74" font-size="7" text-anchor="middle" fill="#e05252">shatters</text><text x="135" y="74" font-size="7" text-anchor="middle" fill="#1b7f4b">bends</text></svg>`;
 const P1 = [{ head: true },
  { where: T(1), cue: 'What are the three bond types?', notes: `
-  <p>Metal + nonmetal → {{ionic}}. Nonmetals only → {{covalent}}. Metal only → {{metallic}} (a sea of electrons).</p>` },
+  <p><b style="color:#f87171">{{Ionic bonds}}: a metal gives electrons to a nonmetal, making + and − ions that {{attract}} (NaCl). <b style="color:#60a5fa">{{Covalent bonds}}: nonmetals {{share}} electrons, making molecules (H₂O, CO₂, sugar). <b style="color:#f6b93b">{{Metallic bonds}}: metal ions sit in a {{sea}} of moving electrons (copper, iron). Shortcut: metal + nonmetal → ionic, {{nonmetals only|covalent}} → covalent, metal only → metallic.</p>` },
  { where: T(2), cue: 'Which melt highest and lowest?', notes: `
-  <p>Ionic compounds have {{high}} melting points (strong ion attractions). Covalent molecules melt {{low}} (weak attractions between molecules). <span class="yti"><b>Your turn:</b></span> a solid that melts at 45 °C is probably {{covalent}}.</p>` },
+  <div class="side"><div><p>Melting a solid means breaking the {{attractions|attraction}} that hold its particles in place. Ionic compounds have {{strong}} attractions between ions, so they melt at {{very high temperatures|high}}. Metals also melt fairly high. Covalent molecular substances only have {{weak}} attractions between molecules, so they melt at {{low temperatures|low}} (many are {{liquids or gases}} at room temperature).</p><p class="ex yt"><span class="yti"><b>Your turn:</b></span> a solid that melts at 45 °C is probably {{covalent}}.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><rect x='150' y='40' width='24' height='140' rx='12' fill='none' stroke='#16213a' stroke-width='2'/><circle cx='162' cy='188' r='18' fill='#be123c'/><rect x='156' y='145.5' width='12' height='44.5' fill='#be123c'/><text x='210' y='110' font-size='14' fill='#b45309' text-anchor='start' font-family='Lexend, sans-serif'>melts at 45 °C</text></svg></div></div>` },
  { where: T(3), cue: 'What conducts electricity?', notes: `
-  <p>A substance conducts if it has charges that can {{move}}. Copper wire conducts as a {{solid}}. Salt water conducts; sugar water does {{not}}.</p>` },
+  <p>Electricity is {{moving charge}}. A substance conducts if it has {{charged particles}} that are {{free to move}}: {{electrons|electron}} in a metal, or {{ions|ion}} in a liquid.</p>` },
  { where: T(4), cue: 'When do ionic compounds conduct?', notes: `
-  <p>Only when {{dissolved|melted}} or melted, because then the {{ions}} are free to move. Sugar has no ions.</p>` }
+  <p>Ionic compounds are full of charged ions, but in a solid crystal the ions are {{locked}} in place, so {{no current}} flows. When the compound is {{dissolved}} in water or {{melted}}, the ions can {{move}}, and it conducts. Metals conduct {{as solids}} because their electrons move freely.</p>` }
 ];
 const P2 = [{ head: true },
  { where: T(5), cue: 'Brittle or malleable?', notes: `
-  <div class="side"><div><p>Ionic crystals are {{brittle}}: shifted layers put like charges together and they {{repel}}. Metals are {{malleable}}.</p></div><div>${CMP}</div></div>` },
+  <div class="side"><div><p>In an ionic crystal, + and − ions {{alternate}}. A hard hit {{shifts|shift}} one layer, lining up + next to + and − next to −. They {{repel}}, and the crystal {{shatters|shatter}}: ionic solids are {{brittle}}. In a metal, the layers of + ions can {{slide}} because the sea of electrons keeps holding them together, so metals are {{malleable}}.</p></div><div>${CMP}</div></div>` },
  { where: T(6), cue: 'How do I identify the bond type?', notes: `
+  <p>Put the clues together: high melting point + conducts only when dissolved + brittle → {{ionic}}. Conducts as a solid + bends → {{metallic}}. Low melting point + never conducts → {{covalent}}.</p>
   <p class="ex"><b>Example:</b> melts at 770 °C, conducts only dissolved, shatters → ionic. <span class="yti"><b>Your turn:</b></span> conducts as a solid and bends → {{metallic}}.</p>` },
  { where: T(7), cue: 'The right bond for the job?', notes: `
-  <p>Wires are {{copper|metal}} because it conducts; plastic coating {{insulates}}; road salt dissolves into {{ions}}.</p>` },
+  <p>Engineers choose materials by their {{bonds|bond}}. Metals carry {{electricity}} and heat and {{bend}} into shape. Covalent materials like plastic and rubber {{insulate}}. Ionic compounds are hard, have {{high melting points}}, and release {{ions|ion}} when they dissolve.</p>` },
  { where: T(8), cue: 'How do I spot the mistake?', cueSmall: 'Spot the mistake', notes: `
-  <p class="ex"><b>Example:</b> "Solid salt conducts." Fix: its ions are {{locked}} in place. <span class="yti"><b>Your turn:</b></span> "H₂O is ionic." Fix: it is {{covalent}}.</p>` }
+  <div class="side"><div><p>When you check a bond-type answer, ask: Is it metal + nonmetal ({{ionic}}), nonmetals ({{covalent}}), or metal only ({{metallic}})? Are there charges that can move? Does it {{shatter}} or bend?</p>
+  <p class="ex"><b>Example:</b> "Solid salt conducts." Fix: its ions are {{locked}} in place. <span class="yti"><b>Your turn:</b></span> "H₂O is ionic." Fix: it is {{covalent}}.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><path d='M140 40 a30 30 0 1 1 50 0 q-5 18 -8 30 h-34 q-3 -12 -8 -30z' fill='none' stroke='#16213a' stroke-width='2'/><rect x='148' y='72' width='34' height='12' fill='#94a3b8'/><line x1='150' y1='84' x2='130' y2='130' stroke='#16213a'/><line x1='180' y1='84' x2='200' y2='130' stroke='#16213a'/><path d='M100 120 h130 l-10 80 h-110z' fill='rgba(108,184,255,.25)' stroke='#16213a'/><text x='165' y='215' font-size='11' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>does it conduct?</text></svg></div></div>` }
 ];
 let blankId = 0; const BLANKS = [];
 function blanksIn(html, sec) {
@@ -333,13 +339,13 @@ function blanksIn(html, sec) {
 }
 let secN = 0;
 /* word bank: this section's answers, each once, in a mixed-up order */
-function wordBank(n) {
+function wordBank(n) { return '';
   const seen = new Set(), words = [];
   BLANKS.filter(b => b.sec === n).forEach(b => { const k = b.ans.toLowerCase(); if (!seen.has(k)) { seen.add(k); words.push(b.ans); } });
   const h = w => [...w].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7);
   words.sort((x, y) => h(x) - h(y));
   const rep = BLANKS.filter(b => b.sec === n).length > words.length;
-  return words.length ? `<div class="wb"><b>Word bank:</b> ${words.map(w => `<span>${w}</span>`).join('')}${rep ? '<i>(some words are used more than once)</i>' : ''}</div>` : '';
+  return words.length ? `` : '';
 }
 function build(el, rows) {
   $('#' + el).innerHTML = rows.map(r => r.head ? `<div class="cue colhead">Questions / Cues</div><div class="notes colhead">Notes</div>`

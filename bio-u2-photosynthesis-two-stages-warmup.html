@@ -199,6 +199,18 @@ table.grid input.n{width:66px;text-align:center}
 @media (max-width:520px){.fields{grid-template-columns:1fr}.row{grid-template-columns:1fr}.tbody,.stub{padding-left:18px;padding-right:18px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{body{background:#fff;font-size:11pt}.no-print,#signin,#test{display:none!important}.results{padding:0}.results .panel{border:0;padding:0}.score{font-size:34pt}.res-q-fig svg{max-width:320px}}
+
+.cerwait{background:#fff7db;border:1px solid #e0b84a;border-radius:10px;padding:8px 12px;margin:8px 0}
+.cerlab{font-weight:700;margin-top:8px}.cerresp{white-space:pre-wrap;background:#fafafa;border:1px dashed #98a9bb;border-radius:8px;padding:6px 10px;margin:4px 0 8px}
+.cermodel,.cerwords{user-select:none;-webkit-user-select:none;background:#eef6f1;border-radius:8px;padding:8px 12px;margin:8px 0}
+.cerwords{background:#fff;border:1px solid var(--line,#d3dedb)}.cerwrow{margin-top:5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cerwl{font-weight:700;min-width:84px}
+.cerchip{font-size:.9em;padding:2px 10px;border-radius:999px;background:#eef6f1;border:1px solid #9cc5ad}
+.cersg{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line,#d3dedb);border-radius:8px;padding:8px 10px;margin:6px 0;background:#fff}
+.cersgb{display:flex;gap:6px}.sgb{font:inherit;font-size:.88em;font-weight:700;border:2px solid #9cc5ad;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;color:inherit}
+.sgb.on.yes{background:#1b7f4b;border-color:#1b7f4b;color:#fff}.sgb.on.no{background:#a33a2a;border-color:#a33a2a;color:#fff}.sgb:disabled{cursor:default;opacity:.85}.sgb.on:disabled{opacity:1}
+@media (max-width:640px){.cersg{grid-template-columns:1fr}}
+.cerfixnote{background:#fff7db;border-left:5px solid #d08a00;border-radius:8px;padding:8px 12px;margin:0 0 10px}
+body.cerfix #navq,body.cerfix #qpane .qnav,body.cerfix #qpane .flag{display:none!important}
 </style>
 </head>
 <body>
@@ -553,11 +565,13 @@ function renderNav(){
     `<button type="button" data-go="${N}" class="${state.cur===N?"cur":""}"${state.cur===N?' aria-current="step"':""}>Review</button>`;
 }
 function go(i){
+  if(cerEd())i=cerI();
   if(i<0||i>N)return;
   state.cur=i;
   if(i<N){const q=T.questions[i];if(q.uses&&q.uses.length)showTab(q.uses[0]);else renderStim();$("#qpane").innerHTML=qHTML(i);}
   else{renderStim();$("#qpane").innerHTML=reviewHTML();}
   renderNav();
+  if(cerEd()){$("#qpane").insertAdjacentHTML("afterbegin",cerFixNoteP());$("#qpane").insertAdjacentHTML("beforeend",`<div class="btn-row"><button type="button" class="btn" id="cerSaveP">Save my fix</button><span class="hint" style="margin-left:8px">You get one chance to fix it.</span></div>`);}
   const h=$("#qpane .prompt, #qpane h2");if(h){h.setAttribute("tabindex","-1");h.focus({preventScroll:true});}
   if(window.innerWidth<900)$("#qpane").scrollIntoView({block:"start"});
 }
@@ -637,6 +651,45 @@ function grade(q,a){
   }
 }
 
+
+/* ---------- CER: model answer, self-grade, one fix without the model ---------- */
+const cerI=()=>T.questions.findIndex(q=>q.type==="cer");
+const cerEd=()=>!!(state.cer&&state.cer.stage==="edit");
+const NOCOPY='oncopy="return false" oncut="return false" oncontextmenu="return false" ondragstart="return false"';
+function cerInitP(ci){const q=T.questions[ci],a=state.ans[ci];state.cer={stage:"self",self:PARTS.map(()=>null),first:JSON.parse(JSON.stringify(a)),hits:PARTS.map(p=>scorePart(a[p.key],q[p.key]).filter(x=>x.hit).length),max:PARTS.map(p=>q[p.key].keys.length)};}
+function cerFixNoteP(){const miss=PARTS.filter((p,k)=>state.cer.self[k]===false).map(p=>p.name);
+  return `<div class="cerfixnote"><b>Fix your answer.</b> The model answer is hidden now, so use what you remember and the tabs on the left. ${miss.length?`You said you missed something in your <b>${miss.join("</b> and <b>")}</b>.`:"Make your answer stronger."} Copy and paste are turned off.</div>`;}
+function showCERP(){
+  const ci=cerI(),q=T.questions[ci],c=state.cer;state.done=false;
+  if(c.stage==="edit"){document.body.classList.add("cerfix");$("#results").hidden=true;$("#test").hidden=false;go(ci);return;}
+  document.body.classList.remove("cerfix");
+  const sum=a=>a.reduce((x,y)=>x+y,0),ns=c.self.filter(v=>v===true).length;
+  let h=`<div class="panel"><h2 style="font-size:26px">${esc(T.title)}: almost done</h2>
+   <p class="cerwait">Finish <b>Question ${ci+1}</b> below to see your score and send it to your teacher.</p>
+   <h3>${ci+1}. ${q.prompt}</h3>
+   <div class="cerlab">Your answer</div><div class="cerresp">${PARTS.map(p=>`<b>${p.name}:</b> ${esc(String(c.first[p.key]||"").trim()||"(blank)")}`).join("<br>")}</div>
+   <div class="cermodel" ${NOCOPY}><b>Model answer</b> <span class="hint">(study it now: it will be hidden when you fix your answer)</span><br>${PARTS.map(p=>`<b>${p.name}:</b> ${esc(q[p.key].sample)}`).join("<br>")}</div>
+   <div class="cerwords" ${NOCOPY}><b>Key ideas and words a strong answer uses</b>${PARTS.map(p=>`<div class="cerwrow"><span class="cerwl">${p.name}:</span>${q[p.key].keys.map(k=>`<span class="cerchip">${esc(k.label)}</span>`).join("")}</div>`).join("")}</div>
+   <h3>Step 1: Grade yourself</h3><p class="hint">Compare your answer with the model. Be honest: this is how you find what to fix.</p>
+   ${PARTS.map((p,k)=>`<div class="cersg"><div><b>${p.name}:</b> ${esc(q[p.key].sample)}</div><div class="cersgb"><button type="button" class="sgb ${c.self[k]===true?"on yes":""}" data-psg="${k}:1" ${c.stage!=="self"?"disabled":""}>✓ I had this</button><button type="button" class="sgb ${c.self[k]===false?"on no":""}" data-psg="${k}:0" ${c.stage!=="self"?"disabled":""}>✗ I missed this</button></div></div>`).join("")}`;
+  if(c.stage==="fix")h+=`<p><b>Your self-grade:</b> ${ns} / ${PARTS.length}. <b>Key-idea check:</b> ${sum(c.hits)} / ${sum(c.max)}.</p>
+   <h3>Step 2: Fix your answer</h3><p class="hint">You get one chance to fix it. The model answer and the key words will be hidden while you write, and copy and paste are turned off.</p>
+   <div class="btn-row"><button type="button" class="btn" id="cerFixP">Fix my answer</button><button type="button" class="btn secondary" id="cerKeepP">My answer is complete, keep it</button></div>`;
+  else h+=`<p class="hint"><b>Mark all ${PARTS.length} lines</b> to unlock fixing your answer.</p>`;
+  $("#test").hidden=true;$("#results").hidden=false;$("#results").innerHTML=h+"</div>";
+}
+function cerNoteP(){const c=state.cer;if(!c||c.stage!=="done")return "";const ci=cerI(),q=T.questions[ci],sum=a=>a.reduce((x,y)=>x+y,0);
+  const now=PARTS.map(p=>scorePart(state.ans[ci][p.key],q[p.key]).filter(x=>x.hit).length);
+  return `<p class="cerwait"><b>Question ${ci+1} (written response):</b> first try ${sum(c.hits)} / ${sum(c.max)}${c.fixed?`, after fixing <b>${sum(now)} / ${sum(c.max)}</b>`:" (kept as is)"}. You graded yourself ${c.self.filter(v=>v===true).length} / ${PARTS.length}.</p>`;}
+function cerFinishP(fixed){state.cer.stage="done";state.cer.fixed=!!fixed;document.body.classList.remove("cerfix");RESUMED=false;submit();}
+document.addEventListener("click",e=>{
+  if(!state.cer)return;const t=e.target;
+  const b=t.closest("[data-psg]");if(b&&state.cer.stage==="self"){const[k,v]=b.dataset.psg.split(":");state.cer.self[+k]=v==="1";if(state.cer.self.every(x=>x!==null))state.cer.stage="fix";const y=window.scrollY;showCERP();window.scrollTo(0,y);saveNow();cloudPush();return;}
+  if(t.closest("#cerFixP")&&state.cer.stage==="fix"){state.cer.stage="edit";showCERP();window.scrollTo({top:0});saveNow();cloudPush();return;}
+  if(t.closest("#cerKeepP")&&state.cer.stage==="fix"){cerFinishP(false);return;}
+  if(t.closest("#cerSaveP")&&state.cer.stage==="edit"){if(confirm("Save your fix? This is your only chance to change this answer."))cerFinishP(true);return;}
+},true);
+["paste","drop"].forEach(ev=>document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest("[data-cer]"))e.preventDefault();},true));
 /* ---------- submit, export, send ---------- */
 let RESULT=null;
 function askSubmit(){
@@ -647,6 +700,8 @@ function askSubmit(){
   box.hidden=false;$("#confirmsubmit").focus();
 }
 function submit(){
+  const ci=cerI();
+  if(ci>=0){if(!state.cer)cerInitP(ci);if(state.cer.stage!=="done"){showCERP();return;}}
   let pts=0,max=0;const items=[],maxes=[];
   const blocks=T.questions.map((q,i)=>{
     const g=grade(q,state.ans[i]);pts+=g.pts;max+=g.max;items.push(g.pts);maxes.push(g.max);
@@ -669,7 +724,7 @@ function submit(){
    <h2 style="font-size:26px">${esc(T.title)}: your results</h2>
    <div class="res-top"><div class="score">${pts}<small> / ${max}</small></div>
     <div class="res-meta"><div><b>${esc(s.first)} ${esc(s.last)}</b>, ID ${esc(s.id)}</div><div>Period ${esc(s.period)}, ${esc(s.teacher)}</div><div>${now.toLocaleString()}</div>${LD?`<div>Left the warm-up: <b>${LD.count}</b> time${LD.count===1?"":"s"}${LD.count?` (${LD.away} seconds away)`:""}</div>`:""}</div></div>
-   <div id="sendbox" class="sendbox wait no-print">Sending your score to your teacher…</div>
+   ${cerNoteP()}<div id="sendbox" class="sendbox wait no-print">Sending your score to your teacher…</div>
    <div class="btn-row no-print"><button type="button" class="btn" id="print">Print results</button><button type="button" class="btn secondary" id="dlcsv">Download my results (CSV)</button></div>
    ${blocks.join("")}</div>`;
   $("#test").hidden=true;$("#results").hidden=false;window.scrollTo({top:0});
@@ -702,7 +757,7 @@ const LESSON_ID=T.id, STORE="fate_"+T.id;
 let rev=0,saveBlocked=false,cloudT=null,saveT=null;
 let STORAGE_OK=true;try{localStorage.setItem("__et_t","1");STORAGE_OK=localStorage.getItem("__et_t")==="1";localStorage.removeItem("__et_t");}catch(e){STORAGE_OK=false;}
 const saveKey=st=>(String(st.id||"").replace(/\s+/g,"")+"-"+String(st.last||"").toLowerCase().replace(/[^a-z]/g,"")).toLowerCase();
-function snapshot(){return{lesson:LESSON_ID,stu:state.stu,ans:state.ans,flags:[...state.flags],cur:state.cur,tab:state.tab,done:state.done,rev,at:Date.now()};}
+function snapshot(){return{lesson:LESSON_ID,stu:state.stu,ans:state.ans,flags:[...state.flags],cur:state.cur,tab:state.tab,done:state.done,cer:state.cer||null,rev,at:Date.now()};}
 function warnTabs(){if($("#tabwarn"))return;document.body.insertAdjacentHTML("beforeend",`<div id="tabwarn" role="alertdialog" style="position:fixed;inset:0;z-index:9999;background:rgba(29,43,54,.75);display:grid;place-items:center;padding:20px"><div style="background:#fff;border-radius:14px;padding:22px;max-width:440px"><h3 style="margin-top:0">This ${T.kind} is open in another tab</h3><p>To keep your newest answers safe, this copy stopped saving. Close the extra tab, then reload this one.</p><button type="button" class="btn" onclick="location.reload()">Reload with my newest work</button></div></div>`);}
 function saveNow(){
   if(!state.stu||saveBlocked)return;
@@ -729,6 +784,8 @@ async function resumeOrStart(){
   $("#whoami").textContent=`${st.first} ${st.last}, Period ${st.period}`;
   $("#signin").hidden=true;$("#test").hidden=false;
   if(o){rev=Math.max(rev,o.rev||0);state.ans=o.ans;state.flags=new Set(o.flags||[]);state.tab=o.tab||0;
+    state.cer=o.cer||null;
+    if(o.cer&&o.cer.stage!=="done"){submit();saveNow();return;}
     if(o.done){RESUMED=true;submit();return;}
     if(window.LOCKDOWN)LOCKDOWN.start();go(o.cur||0);announce("Your saved work was loaded.");}
   else{if(window.LOCKDOWN)LOCKDOWN.start();go(0);}

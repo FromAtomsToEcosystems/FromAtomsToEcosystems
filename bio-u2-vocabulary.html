@@ -172,6 +172,7 @@ body.keyon .orow::after{content:'key: #' attr(data-key); color:var(--r); font-si
 .figwrap .zone{min-height:34px}
 @media (max-width:700px){ .prob:has(svg[data-wide]){overflow-x:auto} .figwrap:has(svg[data-wide]){min-width:640px} .prob:has(svg[data-wide]) .figwrap::after{content:'Swipe left and right to see the whole diagram.'; display:block; font-size:12px; color:var(--muted); margin-top:4px} }
 @media (max-width:700px){ .figwrap:has(svg[data-pg]) .zone, .figwrap .zone{font-size:9.5px; line-height:1.1; min-height:22px; padding:1px 3px; border-width:1.5px} }
+.wpfb{margin:8px 0 2px;padding:8px 12px;border-left:4px solid #3b82f6;border-radius:8px;background:rgba(59,130,246,.08);font-size:14px}.wpfb .wpmodel{margin-bottom:6px;user-select:none;-webkit-user-select:none}.wpneed span{display:inline-block;margin:3px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid currentColor}.wpneed span.got{color:#16a34a}.wpneed span.miss{color:#dc2626}.wpnote{margin:6px 0 0;font-size:13px;opacity:.8}
 </style>
 </head>
 <body>
@@ -470,6 +471,10 @@ function typedProblem(parent, o){
 }
 
 /* ---------- written answer, scored by key ideas (two tries, like every problem) ---------- */
+function wpFeedback(box,o,ta,P){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
+  if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
+  const t=(ta.value||'').toLowerCase(), cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model;
+  el.hidden=false; el.innerHTML=(cer?`<div class="wpmodel" oncopy="return false" oncontextmenu="return false"><b>Model answer:</b> ${o.model}</div>`:'')+'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div><p class="wpnote">Add what is missing, then check again.</p>'; }
 function writtenProblem(parent, o){
   const P=st(o.id); if(P.val==null) P.val='';
   const box=probShell(parent,o.part,o.num,o.q,o.pts);
@@ -484,8 +489,8 @@ function writtenProblem(parent, o){
   box.appendChild(h('div',{class:'wkey'},'<b>Key:</b> '+o.model));
   ta.addEventListener('input',()=>{ P.val=ta.value; save(); });
   const ui=actions(box,o);
-  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const n=Math.min(o.pts,hits); return Array.from({length:o.pts},(_,i)=>i<n); };
-  function paint(){ ta.disabled=!!P.checked; if(wb) $$('button',wb).forEach(b=>b.disabled=!!P.checked); ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); }
+  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const G=o.groups.length||1; const n=hits===0?0:Math.min(o.pts, hits*2>=G?o.pts:Math.max(hits,Math.ceil(o.pts*hits/G))); return Array.from({length:o.pts},(_,i)=>i<n); };
+  function paint(){ ta.disabled=!!P.checked; if(wb) $$('button',wb).forEach(b=>b.disabled=!!P.checked); ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P); }
   ui.cb.addEventListener('click',()=>{ if(P.checked) return;
     if(ta.value.trim().split(/\s+/).length<5){ ui.fb.hidden=false; ui.fb.className='fb no'; ui.fb.innerHTML='Write a full answer (at least one complete sentence) before you check.'; return; }
     gradeTry(P,grade(),o.pts); save(); cloudSave(true); paint(); refresh(); });
@@ -912,7 +917,7 @@ renderStart();
     (F.questions||[]).forEach(function(q,i){
       h+='<div class="q"><b>'+(i+1)+'. </b>'+(q.q||'')+' <i>('+(q.pts||'')+' pts)</i>';
       var L='ABCDEFGH';
-      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table><div>Word bank: '+(q.chips||[]).join(' · ')+'</div>'; }
+      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table>'; }
       else if(q.type==='two'){ [q.a,q.b].forEach(function(p){ h+='<div style="margin-top:6px">'+p.q+'</div>'+p.opts.map(function(o,j){return '<div class="opt">'+L[j]+'. '+o+'</div>';}).join(''); }); }
       else if(q.type==='sel'){ h+='<div><i>Select all that apply.</i></div>'+q.opts.map(function(o,j){return '<div class="opt">☐ '+o+'</div>';}).join(''); }
       else if(q.type==='sort'){ h+='<div>Sort into: '+q.bins.map(function(b){return '<b>'+b.label+'</b>';}).join(' / ')+'</div>'+q.items.map(function(it){return '<div class="opt">'+it.t+' → <span class="box"></span></div>';}).join(''); }

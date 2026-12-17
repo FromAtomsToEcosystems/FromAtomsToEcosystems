@@ -197,6 +197,7 @@ table.dt2{border-collapse:collapse; margin:8px 0; font-size:15px} table.dt2 th,t
 @media (max-width:700px){ .stgrid{grid-template-columns:1fr} .sttime{margin-left:0} }
 /* ten section tiles: let the top bar use more width so every tile shows on a Chromebook */
 .top-in{max-width:1320px} .nav{gap:4px} .ntile{width:50px}
+.wpfb{margin:8px 0 2px;padding:8px 12px;border-left:4px solid #3b82f6;border-radius:8px;background:rgba(59,130,246,.08);font-size:14px}.wpfb .wpmodel{margin-bottom:6px;user-select:none;-webkit-user-select:none}.wpneed span{display:inline-block;margin:3px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid currentColor}.wpneed span.got{color:#16a34a}.wpneed span.miss{color:#dc2626}.wpnote{margin:6px 0 0;font-size:13px;opacity:.8}
 </style>
 </head>
 <body>
@@ -457,7 +458,7 @@ const STATIONS=[
  {n:3, part:3, short:'Incomplete vs. codominance', name:'Blend or both?', time:10,
   goal:'Tell complete dominance, incomplete dominance (in-between), and codominance (both show fully).',
   fix:'Calling every new look "codominance." <b>Incomplete</b> = an in-between blend (red × white → pink). <b>Codominance</b> = both traits show fully at the same time (A and B markers on one blood cell).',
-  dirs:['Lay out the 6 picture cards. Each one shows two parents and their heterozygous offspring.','For each card ask: does the offspring look like <b>one</b> parent, <b>in-between</b>, or show <b>both</b> parents\' traits at once?','Sort the cards under Complete, Incomplete, and Codominance.','On each card, write the offspring\'s genotype the way we write it: Bb, RW, or I<sup>A</sup>I<sup>B</sup>.','Pick one incomplete card. Make the hetero × hetero square with chips. Write the ratio (it is 1 : 2 : 1, not 3 : 1). Why?'],
+  dirs:['Lay out the 6 picture cards. Each one shows two parents and their heterozygous offspring.','For each card ask: does the offspring look like <b>one</b> parent, <b>in-between</b>, or show <b>both</b> parents\' traits at once?','Sort the cards under Complete, Incomplete, and Codominance.','On each card, write the offspring\'s genotype the way we write it: Bb, RW, or AB.','Pick one incomplete card. Make the hetero × hetero square with chips. Write the ratio (it is 1 : 2 : 1, not 3 : 1). Why?'],
   mats:['6 picture cards (print in color)','3 heading cards','Chips and whiteboard from Station 2'],
   setup:'Print the picture cards in color and cut them out. Answers: Complete = Lab, pea; Incomplete = snapdragon, Andalusian chicken; Codominance = AB blood, speckled chicken.'},
  {n:4, part:4, short:'X-linked crosses', name:'Sons and daughters', time:10,
@@ -687,12 +688,16 @@ function typedProblem(parent, o){
 }
 
 /* ---------- written answer, scored by key ideas (two tries, like every problem) ---------- */
+function wpFeedback(box,o,ta,P){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
+  if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
+  const t=(ta.value||'').toLowerCase(), cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model;
+  el.hidden=false; el.innerHTML=(cer?`<div class="wpmodel" oncopy="return false" oncontextmenu="return false"><b>Model answer:</b> ${o.model}</div>`:'')+'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div><p class="wpnote">Add what is missing, then check again.</p>'; }
 function writtenProblem(parent, o){
   const P=st(o.id); if(P.val==null) P.val='';
   const box=probShell(parent,o.part,o.num,o.q,o.pts);
   const ta=h('textarea',{class:'wtext',rows:'5','aria-label':'Your answer','data-key':o.model}); ta.value=P.val; box.appendChild(ta);
   let wb=null;
-  if(o.bank){ wb=h('div',{class:'wbank'}); wb.innerHTML='<span class="lbl">Word bank: tap a word to add it to your answer.</span>';
+  if(false&&o.bank){ wb=h('div',{class:'wbank'}); wb.innerHTML='<span class="lbl">Word bank: tap a word to add it to your answer.</span>';
     o.bank.forEach(w=>{ const b=h('button',{type:'button'},w); b.addEventListener('click',()=>{ if(P.checked) return;
       const s=ta.selectionStart!=null?ta.selectionStart:ta.value.length, e=ta.selectionEnd!=null?ta.selectionEnd:s; const pre=ta.value.slice(0,s), post=ta.value.slice(e);
       const add=(pre&&!/\s$/.test(pre)?' ':'')+w+(post&&!/^\s/.test(post)?' ':''); ta.value=pre+add+post; P.val=ta.value; save(); ta.focus(); const c=(pre+add).length; try{ ta.setSelectionRange(c,c); }catch(_){} });
@@ -701,8 +706,8 @@ function writtenProblem(parent, o){
   box.appendChild(h('div',{class:'wkey'},'<b>Key:</b> '+o.model));
   ta.addEventListener('input',()=>{ P.val=ta.value; save(); });
   const ui=actions(box,o);
-  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const n=Math.min(o.pts,hits); return Array.from({length:o.pts},(_,i)=>i<n); };
-  function paint(){ ta.disabled=!!P.checked; if(wb) $$('button',wb).forEach(b=>b.disabled=!!P.checked); ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); }
+  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const G=o.groups.length||1; const n=hits===0?0:Math.min(o.pts, hits*2>=G?o.pts:Math.max(hits,Math.ceil(o.pts*hits/G))); return Array.from({length:o.pts},(_,i)=>i<n); };
+  function paint(){ ta.disabled=!!P.checked; if(wb) $$('button',wb).forEach(b=>b.disabled=!!P.checked); ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P); }
   ui.cb.addEventListener('click',()=>{ if(P.checked) return;
     if(ta.value.trim().split(/\s+/).length<5){ ui.fb.hidden=false; ui.fb.className='fb no'; ui.fb.innerHTML='Write a full answer (at least one complete sentence) before you check.'; return; }
     gradeTry(P,grade(),o.pts); save(); cloudSave(true); paint(); refresh(); });
@@ -950,7 +955,7 @@ function buildContent(sec){
     hint:'Pink and blue-gray are in-between colors. The blood cell has both markers. The speckled chicken has whole black feathers and whole white feathers. One label is not used.', done:'In-between = incomplete; both at once = codominance.'});
   binProblem(s3,{id:'c2', part:'P4', num:num(), q:'Sort each heterozygous offspring.',
     bins:[{k:'c',label:'Complete dominance'},{k:'i',label:'Incomplete dominance'},{k:'o',label:'Codominance'}],
-    items:[{t:'A Bb Lab is black',k:'c'},{t:'A Pp pea plant is purple',k:'c'},{t:'A CS person has wavy hair (curly × straight)',k:'i'},{t:'An RW snapdragon is pink',k:'i'},{t:`An ${'I<sup>A</sup>I<sup>B</sup>'} person is type AB`,k:'o'},{t:'A cow has red hairs and white hairs mixed (roan)',k:'o'}],
+    items:[{t:'A Bb Lab is black',k:'c'},{t:'A Pp pea plant is purple',k:'c'},{t:'A CS person has wavy hair (curly × straight)',k:'i'},{t:'An RW snapdragon is pink',k:'i'},{t:`An ${'AB'} person is type AB`,k:'o'},{t:'A cow has red hairs and white hairs mixed (roan)',k:'o'}],
     hint:'Looks like one parent = complete. In-between = incomplete. Both show fully = codominance.', done:'One shows, a blend, or both.'});
   choiceProblem(s3,{id:'c3', part:'P4', num:num(), q:'Two-part question.',
     parts:[{q:'<b>Part A:</b> How is an incomplete-dominance genotype written?',opts:['With two different capital letters, like RW','With a capital and a lowercase letter, like Rr','With only one letter','With an X and a Y'],ans:0},
@@ -1083,7 +1088,7 @@ function buildContent(sec){
   /* ================= P9. Games ================= */
   games(sec[8],[['Genotype','The two alleles an organism has, written with letters'],['Phenotype','The trait you can see, like purple flowers'],['Allele','One version of a gene'],['Homozygous','Two of the same allele, like BB or bb'],['Heterozygous','Two different alleles, like Bb'],
     ['Dominant','An allele that shows when at least one copy is present'],['Recessive','An allele that is hidden when a dominant allele is present'],['Punnett square','A chart that predicts the offspring of a cross'],['Ratio','A comparison of counts, like 3 : 1'],['Probability','The chance that something will happen, like 25%'],
-    ['Incomplete dominance','The heterozygote is an in-between blend, like a pink snapdragon'],['Codominance','Both alleles show fully at the same time, like type AB blood'],['Multiple alleles','A gene with more than two alleles, like I<sup>A</sup>, I<sup>B</sup>, and i'],['Carrier','A person with one recessive allele who does not show the trait'],['Sex-linked','Describes a gene found on the X chromosome'],
+    ['Incomplete dominance','The heterozygote is an in-between blend, like a pink snapdragon'],['Codominance','Both alleles show fully at the same time, like type AB blood'],['Multiple alleles','A gene with more than two alleles, like A, B, and O'],['Carrier','A person with one recessive allele who does not show the trait'],['Sex-linked','Describes a gene found on the X chromosome'],
     ['Karyotype','A picture of a cell\'s chromosomes arranged in numbered pairs'],['Autosome','Chromosomes 1 to 22, which are not sex chromosomes'],['Sex chromosomes','Pair 23: XX in females, XY in males'],['Homologous pair','A matching pair of chromosomes, one from each parent'],['Nondisjunction','When chromosomes fail to separate, so an egg or sperm gets an extra or missing one'],
     ['Pedigree','A family tree that shows who has a trait'],['Gene','A section of DNA with the instructions for one trait'],['Trait','A feature passed from parents to offspring']]);
 }
@@ -1258,7 +1263,7 @@ renderStart();
     (F.questions||[]).forEach(function(q,i){
       h+='<div class="q"><b>'+(i+1)+'. </b>'+(q.q||'')+' <i>('+(q.pts||'')+' pts)</i>';
       var L='ABCDEFGH';
-      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table><div>Word bank: '+(q.chips||[]).join(' · ')+'</div>'; }
+      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table>'; }
       else if(q.type==='two'){ [q.a,q.b].forEach(function(p){ h+='<div style="margin-top:6px">'+p.q+'</div>'+p.opts.map(function(o,j){return '<div class="opt">'+L[j]+'. '+o+'</div>';}).join(''); }); }
       else if(q.type==='sel'){ h+='<div><i>Select all that apply.</i></div>'+q.opts.map(function(o,j){return '<div class="opt">☐ '+o+'</div>';}).join(''); }
       else if(q.type==='sort'){ h+='<div>Sort into: '+q.bins.map(function(b){return '<b>'+b.label+'</b>';}).join(' / ')+'</div>'+q.items.map(function(it){return '<div class="opt">'+it.t+' → <span class="box"></span></div>';}).join(''); }

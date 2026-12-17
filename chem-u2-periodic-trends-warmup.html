@@ -532,6 +532,17 @@ svg.atomviz.sm{max-width:120px}
 .sels{display:grid;gap:10px;margin-top:8px}
 .selrow{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:var(--panel2);border-radius:12px;padding:10px 12px}
 .selrow select{min-width:150px}
+
+.cerwait{background:rgba(255,207,90,.12);border:1px solid #d9a400;border-radius:10px;padding:8px 12px;margin:8px 0}
+.cermodel,.cerwords{user-select:none;-webkit-user-select:none}
+.cerwords{border:1px solid var(--line2);border-radius:10px;padding:8px 12px;margin:8px 0;background:var(--bg2)}.cerwrow{margin-top:5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cerwl{font-weight:700;min-width:84px}
+.cerchip{font-size:.85em;padding:2px 10px;border-radius:999px;border:1px solid var(--line2)}
+.cersg{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line2);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--bg2)}
+.cersgb{display:flex;gap:6px}.sgb{font:inherit;font-size:.85em;font-weight:700;border:2px solid var(--line2);background:transparent;color:inherit;border-radius:8px;padding:4px 10px;cursor:pointer}
+.sgb.on.yes{background:#1b9c64;border-color:#1b9c64;color:#fff}.sgb.on.no{background:#c0483a;border-color:#c0483a;color:#fff}.sgb:disabled{cursor:default;opacity:.8}.sgb.on:disabled{opacity:1}
+@media (max-width:640px){.cersg{grid-template-columns:1fr}}
+.cerfixnote{background:rgba(255,207,90,.12);border-left:4px solid #d9a400;border-radius:8px;padding:8px 12px;margin:6px 0 10px}
+.ckline{margin:4px 0}
 </style>
 </head>
 <body data-screen="intro">
@@ -1145,7 +1156,7 @@ function qHTML(i) {
     body = `<div class="sels">${q.sel.map((s, k) => `<label class="selrow"><span>${s.label}</span><select data-k="${k}"><option value="">Choose…</option>${s.opts.map(o => `<option ${a[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`).join('')}</div>`;
   } else if (q.t === 'cer') {
     const v = F.ans[i] || { c: '', e: '', r: '' };
-    body = ['c', 'e', 'r'].map(k => `<div class="cerbox"><label for="cer-${k}">${{ c: 'Claim', e: 'Evidence', r: 'Reasoning' }[k]}</label><textarea id="cer-${k}" data-k="${k}" placeholder="${esc(q.ph[k])}" spellcheck="true">${esc(v[k] || '')}</textarea></div>`).join('');
+    body = (F.screen === 'revise' ? fixNoteF() : '') + ['c', 'e', 'r'].map(k => `<div class="cerbox"><label for="cer-${k}">${{ c: 'Claim', e: 'Evidence', r: 'Reasoning' }[k]}</label><textarea id="cer-${k}" data-k="${k}" placeholder="${esc(q.ph[k])}" spellcheck="true" autocomplete="off" ondrop="return false">${esc(v[k] || '')}</textarea></div>`).join('');
   }
   return `<div class="qhead"><span class="tag qtag">Question ${i + 1} of ${QS.length}</span><span class="small muted">${q.pts} points · use the ${STIM[q.tab].label} tab</span></div>
     <h2 class="qlabel">${q.label}</h2><p class="qprompt">${q.prompt}</p>${body}`;
@@ -1209,28 +1220,52 @@ function detailHTML(i) {
   if (q.t === 'selects') return q.sel.map((s, k) => { const ok = a[k] === s.key; return `<div class="part ${ok ? 'ok' : 'no'}">${s.label}: you chose <b>${esc(a[k] || 'nothing')}</b>.${ok ? '' : ` <span class="fix">Correct: ${s.key}.</span>`}</div>`; }).join('');
   return '';
 }
+
+/* ---------- CER: model answer, self-grade, one fix without the model ---------- */
+function cerStageF() { return F.cerStage || ((F.screen === 'results' || F.screen === 'revise') && F.submittedAt ? (F.cerRevised ? 'done' : 'done') : ''); }
+const CER_WORDS = {"c": ["sulfur", "higher ionization energy"], "e": ["about 1000 vs. 738 kJ/mol", "88 vs. 145 pm", "graph / table"], "r": ["smaller", "more protons", "same shells", "closer to the nucleus", "held more tightly"]};
+const NOCOPY = 'oncopy="return false" oncut="return false" oncontextmenu="return false" ondragstart="return false"';
+function fixNoteF() {
+  const P = ['Claim', 'Evidence', 'Reasoning'], miss = (F.selfGrade || []).map((g, k) => g === false ? P[k] : null).filter(Boolean);
+  return `<div class="cerfixnote"><b>Fix your answer.</b> The model answer is hidden now, so use what you remember and the tabs on the left. ${miss.length ? `You said you missed something in your <b>${miss.join('</b> and <b>')}</b>.` : 'Make your answer stronger.'} Copy and paste are turned off. You get one chance.</div>`;
+}
+function cerWordsF(cq) {
+  const L = { c: 'Claim', e: 'Evidence', r: 'Reasoning' };
+  return `<div class="cerwords" ${NOCOPY}><b>Words and ideas a strong answer uses</b>${['c', 'e', 'r'].map(k => { const w = cq.bank ? (cq.bank[k] || []).map(x => x[0]) : (CER_WORDS || {})[k] || []; return `<div class="cerwrow"><span class="cerwl">${L[k]}:</span>${w.map(x => `<span class="cerchip">${x}</span>`).join('')}</div>`; }).join('')}</div>`;
+}
+function cerCardF(cq, ca) {
+  const st = cerStageF(), fa = (F.cerFirst && F.cerFirst.a) || ca, fc = (F.cerFirst && F.cerFirst.checks) || F.selfChecks, nf = fc.filter(Boolean).length, sg = F.selfGrade || [null, null, null];
+  const ans = x => `<div class="resp"><b>Claim:</b> ${esc(x.c || '(blank)')}<br><b>Evidence:</b> ${esc(x.e || '(blank)')}<br><b>Reasoning:</b> ${esc(x.r || '(blank)')}</div>`;
+  const model = `<div class="model cermodel" ${NOCOPY}><b>Model answer</b>${st !== 'done' ? ' <span class="cap">(study it now: it will be hidden when you fix your answer)</span>' : ''}<br><b>Claim:</b> ${cq.model.c}<br><b>Evidence:</b> ${cq.model.e}<br><b>Reasoning:</b> ${cq.model.r}</div>`;
+  let h = `<div class="card res self"><h3>Question 4: Claim, Evidence, Reasoning ${st === 'done' ? `<span class="rtag">${score(3)} / 3</span>` : ''}</h3><p class="cap">${cq.prompt}</p>
+    <div><b>${F.cerRevised ? 'Your first try' : 'Your answer'}</b></div>${ans(fa)}`;
+  if (st !== 'done') {
+    h += model + cerWordsF(cq) + `<h4>Step 1: Grade yourself</h4><p class="cap">Compare your answer with the model. Be honest: this is how you find what to fix.</p>
+      ${cq.checks.map((c, k) => `<div class="cersg"><div>${c}</div><div class="cersgb"><button type="button" class="sgb ${sg[k] === true ? 'on yes' : ''}" data-sg="${k}:1" aria-pressed="${sg[k] === true}" ${st !== 'self' ? 'disabled' : ''}>✓ I had this</button><button type="button" class="sgb ${sg[k] === false ? 'on no' : ''}" data-sg="${k}:0" aria-pressed="${sg[k] === false}" ${st !== 'self' ? 'disabled' : ''}>✗ I missed this</button></div></div>`).join('')}`;
+    if (st === 'fix') h += `<p><b>Your self-grade:</b> ${sg.filter(x => x === true).length} / 3. <b>Key-idea check:</b> ${nf} / 3.</p>
+      <h4>Step 2: Fix your answer</h4><p class="cap">You get one chance to fix it. The model answer and the word list will be hidden while you write, and copy and paste are turned off.</p>
+      <div class="btn-row no-print"><button type="button" class="btn primary" id="reviseBtn">Fix my answer</button><button type="button" class="btn ghost" id="cerKeep">My answer is complete, keep it</button></div>`;
+    else h += `<p class="cap"><b>Mark all 3 lines</b> to unlock fixing your answer.</p>`;
+  } else {
+    if (F.cerRevised) h += `<div><b>Your fixed answer</b></div>${ans(ca)}`;
+    h += model + `<p><b>Scored by key ideas</b> (1 point each)${F.cerRevised ? `: first try ${nf} / 3, after fixing <b>${score(3)} / 3</b>` : ''}.</p>
+      <div class="checks">${cq.checks.map((c, k) => `<div class="ckline ${F.selfChecks[k] ? 'ok' : 'no'}">${F.selfChecks[k] ? '✓' : '✗'} ${c} <span class="cap">(you said: ${sg[k] === true ? 'had it' : sg[k] === false ? 'missed it' : '—'})</span></div>`).join('')}</div>`;
+  }
+  return h + `</div>`;
+}
 function resultsHTML() {
   const s = F.student, cq = QS[3], ca = F.ans[3] || { c: '', e: '', r: '' };
   let h = `<section class="intro results"><p class="sec-meta">Results</p><h2 style="font-size:30px">${esc(s.first)} ${esc(s.last)}, period ${esc(s.period)}, ${esc(s.teacher)}</h2>
-    <div class="score-big pass" style="margin:10px 0"><span id="totalscore">${total()}</span> / ${MAX_TOTAL}</div>
-    <div class="stats">${QS.map((q, i) => `<div class="stat"><div class="k">Question ${i + 1}${q.t === 'cer' ? ' (CER, auto-checked)' : ''}</div><div class="v">${q.t === 'cer' ? `<span id="cerscore">${score(i)}</span>` : score(i)} / ${q.pts}</div></div>`).join('')}</div>
-    <div class="btn-row no-print"><button type="button" class="btn primary" id="sendBtn">Send my score to my teacher</button><button type="button" class="btn ghost" id="csvBtn">Download score (CSV)</button><button type="button" class="btn ghost" id="printBtn">Print or save as PDF</button></div>
+    ${cerStageF() === 'done' ? `<div class="score-big pass" style="margin:10px 0"><span id="totalscore">${total()}</span> / ${MAX_TOTAL}</div>` : `<p class="cerwait">Finish <b>Question 4</b> at the bottom of this page (grade yourself, then fix your answer or keep it) to see your total and send your score.</p>`}
+    <div class="stats">${QS.map((q, i) => `<div class="stat"><div class="k">Question ${i + 1}${q.t === 'cer' ? ' (CER, auto-checked)' : ''}</div><div class="v">${q.t === 'cer' ? (cerStageF() === 'done' ? `<span id="cerscore">${score(i)}</span> / ${q.pts}` : 'finish below') : score(i) + ' / ' + q.pts}</div></div>`).join('')}</div>
+    ${cerStageF() !== 'done' ? '' : `<div class="btn-row no-print"><button type="button" class="btn primary" id="sendBtn">Send my score to my teacher</button><button type="button" class="btn ghost" id="csvBtn">Download score (CSV)</button><button type="button" class="btn ghost" id="printBtn">Print or save as PDF</button></div>`}
     <p class="sheetbox no-print" id="sheetStatus" aria-live="polite">${F.sentAt ? `Sent to your teacher ${new Date(F.sentAt).toLocaleString()}.` : ''}</p>`;
   QS.forEach((q, i) => {
     if (q.t === 'cer') return;
     const sc = score(i), full = sc === q.pts;
     h += `<div class="card res ${full ? 'good' : 'miss'}"><h3>Question ${i + 1}: ${q.label} <span class="rtag ${full ? 'good' : 'miss'}">${sc} / ${q.pts}</span></h3>${detailHTML(i)}<div class="model">${q.why}</div></div>`;
   });
-  h += `<div class="card res self"><h3>Question 4: Claim, Evidence, Reasoning <span class="rtag">${score(3)} / 3</span></h3>
-    <p class="cap">${cq.prompt}</p>
-    <div><b>Your claim:</b></div><div class="resp">${esc(ca.c || '(blank)')}</div>
-    <div><b>Your evidence:</b></div><div class="resp">${esc(ca.e || '(blank)')}</div>
-    <div><b>Your reasoning:</b></div><div class="resp">${esc(ca.r || '(blank)')}</div>
-    <div class="model" style="user-select:none"><b>Model response</b><br><b>Claim:</b> ${cq.model.c}<br><b>Evidence:</b> ${cq.model.e}<br><b>Reasoning:</b> ${cq.model.r}</div>
-    <p><b>Auto-checked.</b> These boxes were checked automatically from key words in your response (not a full reading). Compare your response to the model and adjust any box that isn't right.</p>
-    <div class="checks">${cq.checks.map((t, k) => `<label><input type="checkbox" data-self="${k}" ${F.selfChecks[k] ? 'checked' : ''}> ${t}</label>`).join('')}</div>
-    ${F.cerRevised ? '<p><b>You have used your one revision for this response.</b></p>' : '<p class="no-print"><button type="button" class="btn ghost" id="reviseBtn">Revise your answer (one chance)</button></p>'}
-  </div></section>`;
+  h += cerCardF(cq, ca) + `</section>`;
   return h;
 }
 
@@ -1255,11 +1290,13 @@ function wire() {
     return;
   }
   if (F.screen === 'results') {
-    $('#sendBtn', r).addEventListener('click', sendToSheet);
-    $('#csvBtn', r).addEventListener('click', downloadCSV);
-    $('#printBtn', r).addEventListener('click', () => window.print());
+    const sb0 = $('#sendBtn', r); sb0 && sb0.addEventListener('click', sendToSheet);
+    const cb0 = $('#csvBtn', r); cb0 && cb0.addEventListener('click', downloadCSV);
+    const pb0 = $('#printBtn', r); pb0 && pb0.addEventListener('click', () => window.print());
     $$('[data-self]', r).forEach(cb => cb.addEventListener('change', () => { F.selfChecks[+cb.dataset.self] = cb.checked; fsave(); $('#cerscore').textContent = score(3); $('#totalscore').textContent = total(); }));
-    const rv = $('#reviseBtn', r); rv && rv.addEventListener('click', () => { F.cur = 3; F.tab = 'data'; F.screen = 'revise'; fsave(); startLockdown(); render(); window.scrollTo(0, 0); });
+    $$('[data-sg]', r).forEach(b => b.addEventListener('click', () => { if (cerStageF() !== 'self') return; const [k, v] = b.dataset.sg.split(':'); F.selfGrade[+k] = v === '1'; if (F.selfGrade.every(x => x !== null)) F.cerStage = 'fix'; fsave(); const y = window.scrollY; render(); window.scrollTo(0, y); }));
+    const kp = $('#cerKeep', r); kp && kp.addEventListener('click', () => { if (cerStageF() !== 'fix') return; F.cerStage = 'done'; fsave(); const y = window.scrollY; render(); window.scrollTo(0, y); });
+    const rv = $('#reviseBtn', r); rv && rv.addEventListener('click', () => { if (cerStageF() !== 'fix') return; F.cur = 3; F.tab = 'data'; F.screen = 'revise'; fsave(); startLockdown(); render(); window.scrollTo(0, 0); });
     return;
   }
   // test / revise
@@ -1268,7 +1305,7 @@ function wire() {
   p && p.addEventListener('click', () => go(F.cur - 1));
   n && n.addEventListener('click', () => { if (F.cur < QS.length - 1) go(F.cur + 1); else { F.screen = 'review'; fsave(); render(); window.scrollTo(0, 0); } });
   f && f.addEventListener('click', () => { const fl = flagged(); fl.has(F.cur) ? fl.delete(F.cur) : fl.add(F.cur); F.flagged = [...fl]; fsave(); refreshFoot(); });
-  sv && sv.addEventListener('click', () => { F.cerRevised = true; autoCheckCER(); endLockdown(); F.screen = 'results'; fsave(); render(); window.scrollTo(0, 0); });
+  sv && sv.addEventListener('click', () => { F.cerRevised = true; F.cerStage = 'done'; autoCheckCER(); endLockdown(); F.screen = 'results'; fsave(); render(); window.scrollTo(0, 0); });
   $$('#chips .qchip', r).forEach(b => b.addEventListener('click', () => go(+b.dataset.q)));
   wireQuestion();
 }
@@ -1313,12 +1350,13 @@ function wireQuestion() {
     $$('textarea[data-k]', qp).forEach(t => { t.addEventListener('input', () => { a[t.dataset.k] = t.value; fsave(); refreshFoot(); }); t.addEventListener('paste', e => e.preventDefault()); t.addEventListener('drop', e => e.preventDefault()); });
   }
 }
-function submitAll() { autoCheckCER(); F.submittedAt = new Date().toISOString(); F.screen = 'results'; endLockdown(); fsave(); render(); window.scrollTo(0, 0); }
+function submitAll() { autoCheckCER(); F.cerStage = 'self'; F.selfGrade = [null, null, null]; F.cerFirst = { a: Object.assign({ c: '', e: '', r: '' }, F.ans[3] || {}), checks: F.selfChecks.slice() }; F.submittedAt = new Date().toISOString(); F.screen = 'results'; endLockdown(); fsave(); render(); window.scrollTo(0, 0); }
 
 /* =========================================================
    SHEETS + CSV
    ========================================================= */
 function sendToSheet() {
+  if (cerStageF() !== 'done') return;
   const st = $('#sheetStatus'), url = sheetURL();
   if (!url) { st.textContent = "This activity isn't connected to your teacher's gradebook sheet yet."; return; }
   const s = F.student;
@@ -1329,6 +1367,7 @@ function sendToSheet() {
     .catch(() => { st.textContent = "Couldn't send. Check your internet connection and try again."; });
 }
 function downloadCSV() {
+  if (cerStageF() !== 'done') return;
   const s = F.student, cell = v => { v = String(v == null ? '' : v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const head = ['Student ID', 'Last Name', 'First Name', 'Period', 'Teacher', 'Activity', 'Q1 (of 3)', 'Q2 (of 2)', 'Q3 (of 3)', 'Q4 CER (of 3)', 'Score', 'Total', 'Times Locked', 'Date'];
   const row = [s.id, s.last, s.first, s.period, s.teacher, ACTIVITY, score(0), score(1), score(2), score(3), total(), MAX_TOTAL, F.lockouts, new Date().toLocaleString()];

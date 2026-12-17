@@ -152,6 +152,7 @@ table.nb{border-collapse:collapse; width:100%; font-size:14px} table.nb th,table
 .ordwrap .chip{font-size:14px; text-align:left; border-radius:12px}
 @media (max-width:620px){ .ordwrap .eq{grid-template-columns:1fr} .ordwrap .eq .zone{font-size:13px} .predtab td,.predtab th{padding:5px} }
 
+.wpfb{margin:8px 0 2px;padding:8px 12px;border-left:4px solid #3b82f6;border-radius:8px;background:rgba(59,130,246,.08);font-size:14px}.wpfb .wpmodel{margin-bottom:6px;user-select:none;-webkit-user-select:none}.wpneed span{display:inline-block;margin:3px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid currentColor}.wpneed span.got{color:#16a34a}.wpneed span.miss{color:#dc2626}.wpnote{margin:6px 0 0;font-size:13px;opacity:.8}
 </style>
 </head>
 <body>
@@ -444,20 +445,24 @@ function typedProblem(parent, o){
 }
 
 /* ---------- written answer, scored by key ideas (two tries, like every problem) ---------- */
+function wpFeedback(box,o,ta,P){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
+  if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
+  const t=(ta.value||'').toLowerCase(), cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model;
+  el.hidden=false; el.innerHTML=(cer?`<div class="wpmodel" oncopy="return false" oncontextmenu="return false"><b>Model answer:</b> ${o.model}</div>`:'')+'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div><p class="wpnote">Add what is missing, then check again.</p>'; }
 function writtenProblem(parent, o){
   const P=st(o.id); if(P.val==null) P.val='';
   const box=probShell(parent,o.part,o.num,o.q,o.pts);
   const ta=h('textarea',{class:'wtext',rows:'5','aria-label':'Your answer','data-key':o.model}); ta.value=P.val; box.appendChild(ta);
   box.appendChild(h('div',{class:'wkey'},'<b>Key:</b> '+o.model));
-  if(o.bank){ const wb=h('div',{class:'wbank2'}); wb.innerHTML='<b>Word bank</b> <span class="small muted">(tap a word to add it)</span><br>'+o.bank.map(w=>`<button type="button" class="wchip">${w}</button>`).join('');
+  if(false&&o.bank){ const wb=h('div',{class:'wbank2'}); wb.innerHTML='<b>Word bank</b> <span class="small muted">(tap a word to add it)</span><br>'+o.bank.map(w=>`<button type="button" class="wchip">${w}</button>`).join('');
     box.appendChild(wb);
     wb.querySelectorAll('.wchip').forEach(c=>c.addEventListener('click',()=>{ if(ta.disabled) return; const w=c.textContent; const a=ta.selectionStart??ta.value.length, b=ta.selectionEnd??ta.value.length;
       const before=ta.value.slice(0,a), after=ta.value.slice(b); const pre=(before&&!/\s$/.test(before))?' ':''; const ins=pre+w+' ';
       ta.value=before+ins+after; ta.focus(); const p=a+ins.length; ta.setSelectionRange(p,p); ta.dispatchEvent(new Event('input',{bubbles:true})); })); }
   ta.addEventListener('input',()=>{ P.val=ta.value; save(); });
   const ui=actions(box,o);
-  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const n=Math.min(o.pts,hits); return Array.from({length:o.pts},(_,i)=>i<n); };
-  function paint(){ ta.disabled=!!P.checked; ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); }
+  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const G=o.groups.length||1; const n=hits===0?0:Math.min(o.pts, hits*2>=G?o.pts:Math.max(hits,Math.ceil(o.pts*hits/G))); return Array.from({length:o.pts},(_,i)=>i<n); };
+  function paint(){ ta.disabled=!!P.checked; ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P); }
   ui.cb.addEventListener('click',()=>{ if(P.checked) return;
     if(ta.value.trim().split(/\s+/).length<5){ ui.fb.hidden=false; ui.fb.className='fb no'; ui.fb.innerHTML='Write a full answer (at least one complete sentence) before you check.'; return; }
     gradeTry(P,grade(),o.pts); save(); cloudSave(true); paint(); refresh(); });
@@ -947,7 +952,7 @@ renderStart();
     (F.questions||[]).forEach(function(q,i){
       h+='<div class="q"><b>'+(i+1)+'. </b>'+(q.q||'')+' <i>('+(q.pts||'')+' pts)</i>';
       var L='ABCDEFGH';
-      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table><div>Word bank: '+(q.chips||[]).join(' · ')+'</div>'; }
+      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table>'; }
       else if(q.type==='two'){ [q.a,q.b].forEach(function(p){ h+='<div style="margin-top:6px">'+p.q+'</div>'+p.opts.map(function(o,j){return '<div class="opt">'+L[j]+'. '+o+'</div>';}).join(''); }); }
       else if(q.type==='sel'){ h+='<div><i>Select all that apply.</i></div>'+q.opts.map(function(o,j){return '<div class="opt">☐ '+o+'</div>';}).join(''); }
       else if(q.type==='sort'){ h+='<div>Sort into: '+q.bins.map(function(b){return '<b>'+b.label+'</b>';}).join(' / ')+'</div>'+q.items.map(function(it){return '<div class="opt">'+it.t+' → <span class="box"></span></div>';}).join(''); }

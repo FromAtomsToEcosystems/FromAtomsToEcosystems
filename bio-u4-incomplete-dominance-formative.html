@@ -61,6 +61,21 @@ body.keyon .opt[data-key]{outline:2.5px dashed var(--gold); outline-offset:2px} 
 .overlay.show{display:flex} .modal{background:#fff; border-radius:14px; padding:22px; max-width:760px; width:100%; max-height:92vh; overflow:auto}
 input.code{font:inherit; font-size:15px; padding:8px 10px; border:1.5px solid var(--line); border-radius:8px; width:190px}
 table.nb{border-collapse:collapse; width:100%; font-size:13.5px} table.nb th,table.nb td{border:1px solid var(--line); padding:4px 7px}
+
+.cerwait{background:#fff7db;border:1px solid #e0b84a;border-radius:10px;padding:8px 12px;margin:8px 0}
+.cerbox2{border:1px solid var(--line);border-left:6px solid #2b6cb0;border-radius:10px;padding:12px 14px;margin:10px 0;background:#fff}
+.cerbox2 h4{margin:12px 0 4px}.cerlab{font-weight:700;margin-top:6px}
+.cerresp{white-space:pre-wrap;background:#fafafa;border:1px dashed #98a9bb;border-radius:8px;padding:6px 10px;margin:4px 0 8px}
+.cermodel,.cerwords{user-select:none;-webkit-user-select:none;background:#eef4fb;border-radius:8px;padding:8px 12px;margin:8px 0}
+.cerwords{background:#fff;border:1px solid var(--line)}.cerwrow{margin-top:5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cerwl{font-weight:700}
+.cerchip{font-size:.9em;padding:2px 10px;border-radius:999px;background:#eef4fb;border:1px solid #9db2c9}
+.cermuted{color:#5b6b7a;font-size:.9em;margin:2px 0 6px}
+.cersg{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0}
+.cersgb{display:flex;gap:6px}.sgb{font:inherit;font-size:.88em;font-weight:700;border:2px solid #9db2c9;background:#fff;border-radius:8px;padding:4px 10px;cursor:pointer;color:inherit}
+.sgb.on.yes{background:#1b7f4b;border-color:#1b7f4b;color:#fff}.sgb.on.no{background:#a33a2a;border-color:#a33a2a;color:#fff}.sgb:disabled{cursor:default;opacity:.85}.sgb.on:disabled{opacity:1}
+@media (max-width:640px){.cersg{grid-template-columns:1fr}}
+.cerfixnote{background:#fff7db;border-left:5px solid #d08a00;border-radius:8px;padding:8px 12px;margin:6px 0 10px}
+body.cerfix #qNav,body.cerfix #qPrev,body.cerfix #qNext{display:none!important}
 </style>
 </head>
 <body>
@@ -209,13 +224,52 @@ function renderStim(){
 }
 
 /* ---------- questions ---------- */
-const locked=()=>!!S.submittedAt;
+const locked=()=>!!S.submittedAt&&!cerEditing();
 function ord(key,n){ return S.ord[key]||(S.ord[key]=shuffle([...Array(n).keys()])); }
 function optList(opts, order, isPicked, onPick, isKey, multi){
   const box=h('div',{class:'opts'});
   order.forEach((oi,pos)=>{ const b=h('button',{class:'opt'+(multi?' multi':'')+(isPicked(oi)?' sel':''),type:'button','aria-pressed':isPicked(oi)?'true':'false'},`<span class="L">${'ABCDEF'[pos]}</span><span>${opts[oi]}</span>`);
     if(isKey(oi)) b.dataset.key='1'; b.disabled=locked(); b.addEventListener('click',()=>onPick(oi)); box.appendChild(b); });
   return box; }
+
+/* ---------- CER: model answer, self-grade, one fix without the model ---------- */
+function cerIdx(){ return C.questions.findIndex(q=>q.type==='cer'); }
+function cerQ(){ return C.questions[cerIdx()]; }
+function cerPending(){ return !!(S.submittedAt&&S.cer&&S.cer.stage!=='done'); }
+function cerEditing(){ return !!(S.submittedAt&&S.cer&&S.cer.stage==='edit'); }
+function cerParts(q){ const a=S.cer.first||{}, ev=(a.ev||'').toLowerCase(), all=ev+' '+(a.rs||'').toLowerCase();
+  const claim=a.claim===q.claimAns?1:0, evidence=q.evidence.every(re=>re.test(ev))?q.evPts:(q.evidence.some(re=>re.test(ev))?Math.max(0,q.evPts-1):0);
+  const groups=q.reasoning.filter(g=>g[1].test(all)).length; return [claim,evidence,Math.min(q.rsPts,Math.floor(groups*q.rsPts/Math.min(q.reasoning.length,q.rsNeed)))]; }
+function cerModel(q){ const m=String(q.explain||'').match(/Claim:\s*(.*?)\s*Evidence:\s*(.*?)\s*Reasoning:\s*(.*)$/);
+  return m?{c:m[1],e:m[2],r:m[3]}:{c:q.claims[q.claimAns],e:q.evPrompt,r:q.explain}; }
+function cerInit(){ const q=cerQ(); if(!q) return; S.cer={stage:'self',first:JSON.parse(JSON.stringify(S.a[q.id]||{})),self:[null,null,null]}; S.cer.firstPts=cerParts(q); }
+function cerFixNote(){ const P=['Claim','Evidence','Reasoning'], miss=S.cer.self.map((g,k)=>g===false?P[k]:null).filter(Boolean);
+  return `<div class="cerfixnote"><b>Fix your answer.</b> The model answer is hidden now, so use what you remember and the tabs on the left. ${miss.length?`You said you missed something in your <b>${miss.join('</b> and <b>')}</b>.`:'Make your answer stronger.'} Copy and paste are turned off.</div>`; }
+const NOCOPY='oncopy="return false" oncut="return false" oncontextmenu="return false" ondragstart="return false"';
+function renderCERPanel(rv){
+  const q=cerQ(), c=S.cer, a=c.first||{}, m=cerModel(q), sg=c.self, fp=c.firstPts||[0,0,0], st=c.stage, mx=[1,q.evPts,q.rsPts];
+  const rows=[['Claim',m.c],['Evidence',m.e],['Reasoning',m.r]];
+  let x=`<h3>Turned in</h3><p class="cerwait">Finish <b>Question ${cerIdx()+1}</b> below to see your total score and send it to your teacher.</p>
+   <div class="cerbox2"><h4>Question ${cerIdx()+1}: Claim, evidence, reasoning</h4><p>${q.claimQ}</p>
+   <div class="cerlab">Your answer</div><div class="cerresp"><b>Claim:</b> ${a.claim!=null?esc(q.claims[a.claim]):'(none picked)'}<br><b>Evidence:</b> ${esc(a.ev||'(blank)')}<br><b>Reasoning:</b> ${esc(a.rs||'(blank)')}</div>
+   <div class="cermodel" ${NOCOPY}><b>Model answer</b> <span class="cermuted">(study it now: it will be hidden when you fix your answer)</span><br>${rows.map(r=>`<b>${r[0]}:</b> ${r[1]}`).join('<br>')}</div>
+   <div class="cerwords" ${NOCOPY}><b>Words and ideas a strong answer uses</b><div class="cerwrow">${(q.bank||[]).map(w=>`<span class="cerchip">${w[0]}</span>`).join('')}</div>
+   <div class="cerwrow"><span class="cerwl">Reasoning ideas:</span>${q.reasoning.map(g=>`<span class="cerchip">${g[0]}</span>`).join('')}</div></div>
+   <h4>Step 1: Grade yourself</h4><p class="cermuted">Compare your answer with the model. Be honest: this is how you find what to fix.</p>
+   ${rows.map((r,k)=>`<div class="cersg"><div><b>${r[0]}:</b> ${r[1]}</div><div class="cersgb"><button type="button" class="sgb ${sg[k]===true?'on yes':''}" data-sg="${k}:1" ${st!=='self'?'disabled':''}>✓ I had this</button><button type="button" class="sgb ${sg[k]===false?'on no':''}" data-sg="${k}:0" ${st!=='self'?'disabled':''}>✗ I missed this</button></div></div>`).join('')}`;
+  if(st==='fix') x+=`<p><b>Your self-grade:</b> ${sg.filter(v=>v===true).length} / 3. <b>Key-idea check:</b> ${fp[0]+fp[1]+fp[2]} / ${q.pts}.</p>
+   <h4>Step 2: Fix your answer</h4><p class="cermuted">You get one chance to fix it. The model answer and the word list will be hidden while you write, and copy and paste are turned off.</p>
+   <div class="btnrow"><button class="btn pri" type="button" id="cerFix">Fix my answer</button><button class="btn gh" type="button" id="cerKeep">My answer is complete, keep it</button></div>`;
+  else x+=`<p class="cermuted"><b>Mark all 3 lines</b> to unlock fixing your answer.</p>`;
+  rv.innerHTML=x+'</div>';
+  $$('[data-sg]',rv).forEach(b=>b.addEventListener('click',()=>{ if(S.cer.stage!=='self') return; const [k,v]=b.dataset.sg.split(':'); S.cer.self[+k]=v==='1'; if(S.cer.self.every(z=>z!==null)) S.cer.stage='fix'; save(); cloudSave(true); const y=window.scrollY; showReview(); window.scrollTo(0,y); }));
+  const fx=$('#cerFix'); fx&&fx.addEventListener('click',()=>{ S.cer.stage='edit'; S.cur=cerIdx(); save(); cloudSave(true); arm(); showQ(); window.scrollTo(0,0); });
+  const kp=$('#cerKeep'); kp&&kp.addEventListener('click',()=>cerFinish(false));
+}
+function cerDoneNote(){ if(!S.cer||S.cer.stage!=='done') return ''; const q=cerQ(), fp=S.cer.firstPts||[0,0,0], n=S.cer.self.filter(v=>v===true).length;
+  return `<p class="cerwait"><b>Question ${cerIdx()+1} (CER):</b> first try ${fp[0]+fp[1]+fp[2]} / ${q.pts}${S.cer.fixed?`, after fixing <b>${grade(q,S.a[q.id])} / ${q.pts}</b>`:' (kept as is)'}. You graded yourself ${n} / 3.</p>`; }
+function cerFinish(fixed){ S.cer.stage='done'; S.cer.fixed=!!fixed; document.body.classList.remove('cerfix'); disarm(); try{ if(inFS()) (document.exitFullscreen||document.webkitExitFullscreen).call(document); }catch(e){}
+  save(); saveRecord(); cloudSave(true); renderNav(); showReview(); sendScore(); }
 function renderQ(){
   const q=C.questions[S.cur], box=$('#qBody'); box.innerHTML='';
   $$('#qNav .qpill:not(.rev)').forEach((p,i)=>{ p.classList.toggle('on',i===S.cur); p.classList.toggle('done',isAnswered(C.questions[i],S.a[C.questions[i].id])); });
@@ -230,15 +284,18 @@ function renderQ(){
     box.appendChild(optList(q.opts,ord(q.id,q.opts.length),oi=>(A||[]).includes(oi),oi=>{ const s=new Set(A||[]); s.has(oi)?s.delete(oi):s.add(oi); set([...s].sort()); },oi=>q.ans.includes(oi),true));
   } else if(q.type==='match'||q.type==='sort'){ dragUI(box,q,A||{},v=>set(v)); }
   else if(q.type==='cer'){
+    if(cerEditing()) box.insertAdjacentHTML('beforeend',cerFixNote());
     box.insertAdjacentHTML('beforeend',`<div class="part"><b>Claim:</b> ${q.claimQ}</div>`);
     box.appendChild(optList(q.claims,ord(q.id+'c',q.claims.length),oi=>A&&A.claim===oi,oi=>set(Object.assign({},A||{},{claim:oi})),oi=>oi===q.claimAns));
     [['ev','Evidence',q.evPrompt],['rs','Reasoning',q.rsPrompt]].forEach(([k,lab,pr])=>{
       box.insertAdjacentHTML('beforeend',`<div class="part"><b>${lab}:</b> ${pr}</div>`);
       const ta=h('textarea',{class:'cer','aria-label':lab}); ta.value=(A&&A[k])||''; ta.disabled=locked(); box.appendChild(ta);
-      const wb=h('div',{class:'wb'}); wb.innerHTML=q.bank.map(w=>`<span>${w[0]}</span>`).join(''); box.appendChild(wb);
-      const light=()=>{ const t=ta.value.toLowerCase(); $$('span',wb).forEach((s,i)=>s.classList.toggle('on',q.bank[i][1].test(t))); };
+      ta.addEventListener('paste',e=>e.preventDefault()); ta.addEventListener('drop',e=>e.preventDefault()); ta.setAttribute('autocomplete','off');
+      const light=()=>{};
       ta.addEventListener('input',()=>{ S.a[q.id]=Object.assign({},S.a[q.id]||{},{[k]:ta.value}); save(); light(); $$('#qNav .qpill')[S.cur].classList.toggle('done',isAnswered(q,S.a[q.id])); }); light(); });
   }
+  if(q.type==='cer'&&cerEditing()){ const sv=h('div',{class:'btnrow'},'<button class="btn pri" type="button" id="cerSave">Save my fix</button><span class="hint" style="margin-left:8px">You get one chance to fix it.</span>'); box.appendChild(sv); $('#cerSave').addEventListener('click',()=>{ if(confirm('Save your fix? This is your only chance to change this answer.')) cerFinish(true); }); }
+  document.body.classList.toggle('cerfix',cerEditing());
   if(locked()){ const g=grade(q,S.a[q.id]); box.insertAdjacentHTML('beforeend',`<div class="result ${g===q.pts?'ok':'no'}"><b>${g} of ${q.pts} points.</b> ${q.explain}</div>`); }
   $('#qPrev').disabled=S.cur===0; $('#qNext').textContent=S.cur===C.questions.length-1?'Review and turn in →':'Next →';
 }
@@ -275,9 +332,10 @@ function renderNav(){ const nav=$('#qNav'); nav.innerHTML=''; C.questions.forEac
 function showQ(){ $('#review').hidden=true; $('#qPanel').hidden=false; renderQ(); }
 function showReview(){
   $('#qPanel').hidden=true; const rv=$('#review'); rv.hidden=false; $$('#qNav .qpill').forEach(p=>p.classList.remove('on')); $('#qNav .rev').classList.add('on');
+  if(cerPending()){ renderCERPanel(rv); return; }
   if(locked()){ const sc=scoreAll();
     rv.innerHTML=`<div class="big">${sc.total}/${sc.max}</div><table class="res">${sc.parts.map((p,i)=>`<tr><th>Question ${i+1}</th><td>${p.got} / ${p.max}</td></tr>`).join('')}</table>
-      <p class="hint">Tap a question number to see your answers and what was correct.</p><p class="fb info sheetStatus">${S.sentAt?`Sent to your teacher ${new Date(S.sentAt).toLocaleString()}.`:'Sending...'}</p>
+      ${cerDoneNote()}<p class="hint">Tap a question number to see your answers and what was correct.</p><p class="fb info sheetStatus">${S.sentAt?`Sent to your teacher ${new Date(S.sentAt).toLocaleString()}.`:'Sending...'}</p>
       <div class="btnrow"><button class="btn gh" id="csvBtn" type="button">Download CSV</button></div>`;
     $('#csvBtn').addEventListener('click',()=>downloadCSV([recordRow()],`${C.csvName}_${(S.student&&S.student.last||'student').replace(/\W+/g,'')}.csv`)); return; }
   const left=C.questions.map((q,i)=>isAnswered(q,S.a[q.id])?null:i+1).filter(Boolean);
@@ -296,7 +354,11 @@ function downloadCSV(rows,name){ const b=new Blob([csvText(rows)],{type:'text/cs
 const loadRecs=()=>{ try{ return (JSON.parse(localStorage.getItem(RECS))||[]).filter(r=>r.length===CSV_HEAD().length); }catch(e){ return []; } };
 function saveRecord(){ if(S.preview) return; const recs=loadRecs(), row=recordRow(); const i=recs.findIndex(r=>r[0]===row[0]&&r[1]===row[1]); if(i>=0) recs[i]=row; else recs.push(row); try{ localStorage.setItem(RECS,JSON.stringify(recs)); }catch(e){} }
 function turnIn(){
-  S.submittedAt=Date.now(); save(); saveRecord(); cloudSave(true); disarm(); renderNav(); showReview();
+  S.submittedAt=Date.now(); cerInit(); save(); saveRecord(); cloudSave(true); disarm(); renderNav(); showReview();
+  if(cerPending()) return;
+  sendScore();
+}
+function sendScore(){
   const msg=t=>$$('.sheetStatus').forEach(e=>e.textContent=t);
   if(S.preview){ msg('Preview: nothing is sent.'); return; }
   const st=S.student, sc=scoreAll();
@@ -309,9 +371,9 @@ function turnIn(){
 let armed=false, teacherOpen=false;
 const inFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 function enterFS(){ try{ const el=document.documentElement; (el.requestFullscreen||el.webkitRequestFullscreen).call(el); }catch(e){} }
-function arm(){ if(!LOCKDOWN||S.preview||S.submittedAt||S.lockOff) return; enterFS(); setTimeout(()=>{ armed=true; },700); }
+function arm(){ if(!LOCKDOWN||S.preview||(S.submittedAt&&!cerEditing())||S.lockOff) return; enterFS(); setTimeout(()=>{ armed=true; },700); }
 function disarm(){ armed=false; }
-function trip(){ if(!armed||S.locked||S.submittedAt||S.preview||S.lockOff||teacherOpen) return; S.locked=true; S.locks=(S.locks||0)+1; save(); cloudSave(true); showLock(); }
+function trip(){ if(!armed||S.locked||(S.submittedAt&&!cerEditing())||S.preview||S.lockOff||teacherOpen) return; S.locked=true; S.locks=(S.locks||0)+1; save(); cloudSave(true); showLock(); }
 function showLock(){ $('#lockOv').classList.add('show'); $('#lockCode').value=''; $('#lockErr').hidden=true; setTimeout(()=>$('#lockCode').focus(),50); }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) trip(); });
 window.addEventListener('blur',()=>setTimeout(()=>{ if(!document.hasFocus()) trip(); },300));
@@ -322,7 +384,7 @@ $('#lockCode').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#lockBtn')
 
 /* ---------- sign in ---------- */
 function showMain(){ $('#start').hidden=true; $('#main').hidden=false; $('#bar').hidden=false; $('#who').textContent=S.student?`${S.student.first} ${S.student.last}`:'';
-  renderStim(); renderNav(); if(S.submittedAt) showReview(); else showQ(); window.scrollTo(0,0); if(S.locked&&LOCKDOWN&&!S.lockOff) showLock(); else arm(); }
+  renderStim(); renderNav(); if(S.submittedAt&&!cerEditing()) showReview(); else { if(cerEditing()) S.cur=cerIdx(); showQ(); } window.scrollTo(0,0); if(S.locked&&LOCKDOWN&&!S.lockOff) showLock(); else arm(); }
 function renderStart(){ const has=!!S.student; $('#resumeBox').hidden=!has; $('#startForm').hidden=has; if(has) $('#resumeText').innerHTML=`Signed in as <b>${esc(S.student.first)} ${esc(S.student.last)}</b>, period ${esc(S.student.period)}.`; }
 $('#fPeriod').innerHTML='<option value="">Choose your period</option>'+periodList().map(p=>`<option>${esc(p)}</option>`).join('');
 $('#fTeacher').innerHTML='<option value="">Choose your teacher</option>'+teacherList().map(t=>`<option>${esc(t)}</option>`).join('');
@@ -417,7 +479,7 @@ renderStart();
     (F.questions||[]).forEach(function(q,i){
       h+='<div class="q"><b>'+(i+1)+'. </b>'+(q.q||'')+' <i>('+(q.pts||'')+' pts)</i>';
       var L='ABCDEFGH';
-      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table><div>Word bank: '+(q.chips||[]).join(' · ')+'</div>'; }
+      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table>'; }
       else if(q.type==='two'){ [q.a,q.b].forEach(function(p){ h+='<div style="margin-top:6px">'+p.q+'</div>'+p.opts.map(function(o,j){return '<div class="opt">'+L[j]+'. '+o+'</div>';}).join(''); }); }
       else if(q.type==='sel'){ h+='<div><i>Select all that apply.</i></div>'+q.opts.map(function(o,j){return '<div class="opt">☐ '+o+'</div>';}).join(''); }
       else if(q.type==='sort'){ h+='<div>Sort into: '+q.bins.map(function(b){return '<b>'+b.label+'</b>';}).join(' / ')+'</div>'+q.items.map(function(it){return '<div class="opt">'+it.t+' → <span class="box"></span></div>';}).join(''); }

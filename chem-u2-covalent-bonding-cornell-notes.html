@@ -117,6 +117,10 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 .ba-ar{font-size:18px;color:#b8860b;font-weight:700}.ba-l{font-weight:800;font-size:12px;margin-right:2px}
 .ba-row{display:flex;flex-direction:column;gap:0}.ba-row .dg.lw{width:auto!important;height:52px}.ba-row .ba{gap:6px}.ba-row .ba small{display:inline;margin-right:4px}
 .wb{margin-top:3px;font-size:10.5px;color:#41536a;display:flex;flex-wrap:wrap;gap:3px 5px;align-items:center}.wb b{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#5b6b7a}.wb span{border:1px solid #c9d4df;border-radius:999px;padding:0 6px;background:#f7fafc}
+.npic svg{display:block;width:200px;height:auto}.npic{flex:0 0 auto}
+@media print{.npic svg{width:170px}}
+.npicrow{display:flex;justify-content:flex-end;margin-top:2px}
+.ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
 </style>
 </head>
 <body>
@@ -151,7 +155,7 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 
 <script>
 
-const KEY = 'fate_chem_covalent_bonding_notes_v1';
+const KEY = 'fate_chem_covalent_bonding_notes_v4';
 const TEACHER_CODE = 'teacher007';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -221,30 +225,31 @@ const DRAWBOX = t => `<div class="drawbox"><span>${t}</span></div>`;
 /* ---------- rows: {{answer|also ok}} makes a blank ---------- */
 const P1 = [{ head: true },
  { where: T(1), cue: 'Why do nonmetals share?', notes: `
-  <p>When two {{nonmetals}} bond, both want to gain electrons, so neither gives one away. They {{share}} a pair of electrons. A shared pair is a {{covalent}} bond, and atoms joined this way make a {{molecule}}.</p>
+  <p>An ionic bond needs a {{metal}} that gives electrons away. When two {{nonmetals|nonmetal}} meet, both atoms want to {{gain}} electrons, so neither gives one up. Instead, they {{share}}. The {{shared pair}} counts toward both atoms' outer shells. This is a {{covalent bond}}, and a group of atoms joined this way is a {{molecule}}.</p>
   <p class="ex"><b>Example:</b> C + O is covalent (two nonmetals). <span class="yti"><b>Your turn:</b></span> Na + Cl is {{ionic}}.</p>` },
  { where: T(2), cue: 'What is a shared pair?', notes: `
-  <p>Each Cl has 7 valence electrons and needs {{1|one}} more. Each atom puts in 1 electron (gold), and the shared pair counts for {{both}} atoms: 6 + 2 = {{8|eight}}. A line stands for {{2|two}} shared electrons.</p>${CL2}
+  <p>Each chlorine has {{7}} valence electrons: 3 {{lone pairs}} and 1 {{unpaired}} electron (gold). The unpaired electrons from both atoms move into the space between them and become a {{shared pair}}. A shared pair is drawn as a {{line}}: Cl–Cl. {{Hydrogen}} is the exception: it is full with just {{2}}.</p>${CL2}
   <p class="ex yt"><b>Your turn:</b> In H–H, each hydrogen counts {{2|two}} electrons, which is full for hydrogen.</p>` },
  { where: T(3), cue: 'How many bonds does each atom make?', cueSmall: 'Bonds = electrons needed to reach 8', notes: `
+  <p>An atom makes {{one bond}} for every electron it still needs to reach a {{full outer shell}}: Hydrogen (1 valence electron) needs 1 more → {{1 bond|1}}. Oxygen (6) needs 2 → {{2 bonds|2}}. Nitrogen (5) needs 3 → {{3 bonds|3}}. Carbon (4) needs 4 → {{4 bonds|4}}.</p>
   <table class="t mini"><tr><th>Atom</th><th>H</th><th>O</th><th>N</th><th>C</th></tr><tr><td>Bonds</td><td>1</td><td>{{2}}</td><td>{{3}}</td><td>{{4}}</td></tr></table>
   <p class="ex yt"><b>Your turn:</b> Fluorine (7 valence) makes {{1|one}} bond.</p>` },
  { where: T(4), cue: 'How do I draw a Lewis structure?', notes: `
-  <p>Put the atom that makes the {{most}} bonds in the center (never hydrogen). Share one pair with each outer atom, then check every atom has 8 (H has 2). Leftover pairs are {{lone pairs}}.</p>${H2O}
+  <p>A {{Lewis structure}} shows every bond as a {{line}} and every unshared pair of electrons as {{two dots}}. Put the atom that makes the {{most bonds}} in the center (never {{hydrogen}}). Share one pair between the center and each outer atom. Check: every atom has {{8}} (hydrogen has 2).</p>${H2O}
   <p class="ex"><b>Example:</b> In H₂O, oxygen has {{2|two}} lone pairs. <span class="yti"><b>Your turn:</b></span> In NH₃, nitrogen has {{1|one}} lone pair.</p>` }
 ];
 const P2 = [{ head: true },
  { where: T(5), cue: 'What are double and triple bonds?', notes: `
-  <p>A double bond is {{2|two}} shared pairs ({{4|four}} electrons). A triple bond is {{3|three}} shared pairs.</p>${O2N2}
+  <p>Sometimes one shared pair isn't enough. Two oxygen atoms each need 2 more electrons, so they share {{two pairs}}: a {{double bond}}, O=O. Nitrogen needs 3, so two nitrogen atoms share {{three pairs}}: a {{triple bond}}, N≡N. Count the electrons: each N has 2 (lone pair) + 6 (three shared pairs) = {{8}}.</p>${O2N2}
   <p class="ex"><b>Example:</b> O₂ has a double bond. <span class="yti"><b>Your turn:</b></span> N₂ has a {{triple}} bond.</p>` },
  { where: T(6), cue: 'How do I build one myself?', notes: `
-  <div class="side"><div><p>1. Place the atoms. 2. Pair an {{unpaired}} electron from one atom with one from its neighbor. 3. Repeat until every atom has {{8|eight}} (H: 2). If atoms still need more, share another pair.</p>
+  <div class="side"><div><p>Place the atoms. The atom that makes the {{most bonds}} goes in the center. Pair the electrons. Find an {{unpaired electron}} (one sitting by itself, not in a pair) on an atom and one on its {{neighbor}}. Keep going until {{no unpaired electrons|none}} are left. Check: every atom should have {{8}} around it (hydrogen 2).</p>
   <p class="ex yt"><b>Your turn:</b> Draw CO₂ in the box. Carbon makes {{2|two}} double bonds.</p></div>${DRAWBOX('Draw CO₂')}</div>` },
  { where: T(7), cue: 'How are covalent compounds different from ionic?', notes: `
-  <p>Covalent compounds are made of separate {{molecules}}. They have {{low}} melting points and {{do not|don't|dont}} conduct electricity, even when dissolved.</p>
+  <p>An ionic compound is a {{giant crystal}} held together by strong attractions between ions. A covalent compound is made of {{separate molecules}}. {{Low melting}} and boiling points: many are {{liquids or gases}} at room temperature (water, CO₂, O₂). Don't {{conduct}} electricity, even when dissolved: there are {{no ions}} to carry charge (sugar water doesn't light a bulb).</p>
   <p class="ex yt"><b>Your turn:</b> Sugar water does not light a bulb because it has no {{ions}}.</p>` },
  { where: T(8), cue: 'How do I spot the mistake?', cueSmall: 'Spot the mistake', notes: `
-  <p>Check: two nonmetals? Every atom 8 (H 2)? Most-bonding atom in the center?</p>
+  <p>When you check a covalent bonding problem, ask: Are both atoms {{nonmetals|nonmetal}}? Does every atom have {{8}} (hydrogen 2)? Is the atom with the {{most bonds}} in the center? Are any electrons left {{unpaired}} or missing?</p>
   <p class="ex"><b>Example:</b> H–H–O should have {{oxygen|O}} in the center. <span class="yti"><b>Your turn:</b></span> O–O for O₂ should be a {{double}} bond.</p>` }
 ];
 
@@ -258,13 +263,13 @@ function blanksIn(html, sec) {
 }
 let secN = 0;
 /* word bank: this section's answers, each once, in a mixed-up order */
-function wordBank(n) {
+function wordBank(n) { return '';
   const seen = new Set(), words = [];
   BLANKS.filter(b => b.sec === n).forEach(b => { const k = b.ans.toLowerCase(); if (!seen.has(k)) { seen.add(k); words.push(b.ans); } });
   const h = w => [...w].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7);
   words.sort((x, y) => h(x) - h(y));
   const rep = BLANKS.filter(b => b.sec === n).length > words.length;
-  return words.length ? `<div class="wb"><b>Word bank:</b> ${words.map(w => `<span>${w}</span>`).join('')}${rep ? '<i>(some words are used more than once)</i>' : ''}</div>` : '';
+  return words.length ? `` : '';
 }
 function build(el, rows) {
   $('#' + el).innerHTML = rows.map(r => r.head ? `<div class="cue colhead">Questions / Cues</div><div class="notes colhead">Notes</div>`

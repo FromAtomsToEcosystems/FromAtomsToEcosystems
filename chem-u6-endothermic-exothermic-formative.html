@@ -188,6 +188,11 @@ select.blank.filled{background:#e4effb;border-color:var(--blue)}
 .tpo.on{border-color:var(--blue);background:#e8f0fb}
 .tpo .rb{flex:0 0 16px;height:16px;border-radius:50%;border:2px solid #586878}.tpo.on .rb{border:5px solid var(--blue)}
 .tpo .cbx{flex:0 0 16px;height:16px;border-radius:3px;border:2px solid #586878}.tpo.on .cbx{background:var(--blue);border-color:var(--blue)}
+.words{background:#fff;border:1.5px solid var(--line);border-radius:6px;padding:8px 12px;margin-top:8px}.wrow{margin-top:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.wl{font-weight:800;min-width:84px}.wword{font-size:.9rem;padding:2px 10px;border-radius:999px;background:var(--pale);border:1px solid #9db2c9}
+.selfg{display:grid;gap:8px}.sgrow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1.5px solid var(--line);border-radius:6px;padding:8px 10px;background:#fff}
+.sgbtns{display:flex;gap:6px}.sgb{font:inherit;font-size:.9rem;font-weight:700;border:2px solid #9db2c9;background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer}.sgb.on.yes{background:#1b7f4b;border-color:#1b7f4b;color:#fff}.sgb.on.no{background:#a33a2a;border-color:#a33a2a;color:#fff}.sgb:disabled{cursor:default;opacity:.85}
+@media (max-width:640px){.sgrow{grid-template-columns:1fr}}
+.fixnote{border-left:5px solid #d08a00}
 .checks .ck{margin:4px 0}.checks .ck.ok{color:#1b7f4b}.checks .ck.no{color:#a33a2a}
 </style>
 <style>.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 3px;font-weight:600}.frac span:last-child{border-top:2px solid currentColor}.br{font-size:18px;margin:6px 0}.br s{text-decoration-color:#dc2626;text-decoration-thickness:2px}</style></head>
@@ -278,7 +283,7 @@ const MAX_TOTAL=QS.reduce((s,q)=>s+q.pts,0);
 /* =========================================================
   STATE
   ========================================================= */
-let screen="intro",cur=0,tab="passage",ans={},flagged=new Set(),student={id:"",first:"",last:"",period:"",teacher:""},selfChecks=[false,false,false],fsize=17,cerRevised=false,selCard=null,dragId=null;
+let screen="intro",cur=0,tab="passage",ans={},flagged=new Set(),student={id:"",first:"",last:"",period:"",teacher:""},selfChecks=[false,false,false],fsize=17,cerRevised=false,cerStage="",selfGrade=[null,null,null],cerFirst=null,selCard=null,dragId=null;
 
 /* =========================================================
   LOCKDOWN (only when opened from a github.io site)
@@ -571,10 +576,10 @@ function qHTML(i){
  }
  if(q.t==="cer"){
   const v={c:a.c||"",e:a.e||"",r:a.r||""};
-  h+=`<div class="hint">Use the <b>Diagram</b> tab. Give yourself about 4 minutes and write in complete sentences.</div>
-  <div class="cerbox"><label for="cc">Claim</label><textarea id="cc" oninput="setCER('c',this.value)" onpaste="return false" placeholder="${esc(q.ph.c)}">${esc(v.c)}</textarea>${bankHTML("c",v.c)}</div>
-  <div class="cerbox"><label for="ce">Evidence</label><textarea id="ce" oninput="setCER('e',this.value)" onpaste="return false" placeholder="${esc(q.ph.e)}">${esc(v.e)}</textarea>${bankHTML("e",v.e)}</div>
-  <div class="cerbox"><label for="cr">Reasoning</label><textarea id="cr" oninput="setCER('r',this.value)" onpaste="return false" placeholder="${esc(q.ph.r)}">${esc(v.r)}</textarea>${bankHTML("r",v.r)}</div>`;
+  h+=(screen==="reviseCER"?fixNoteHTML():`<div class="hint">Use the <b>Diagram</b> tab. Give yourself about 4 minutes and write in complete sentences.</div>`)+`
+  <div class="cerbox"><label for="cc">Claim</label><textarea id="cc" oninput="setCER('c',this.value)" onpaste="return false" ondrop="return false" ondragover="return false" autocomplete="off" spellcheck="true" placeholder="${esc(q.ph.c)}">${esc(v.c)}</textarea></div>
+  <div class="cerbox"><label for="ce">Evidence</label><textarea id="ce" oninput="setCER('e',this.value)" onpaste="return false" ondrop="return false" ondragover="return false" autocomplete="off" spellcheck="true" placeholder="${esc(q.ph.e)}">${esc(v.e)}</textarea></div>
+  <div class="cerbox"><label for="cr">Reasoning</label><textarea id="cr" oninput="setCER('r',this.value)" onpaste="return false" ondrop="return false" ondragover="return false" autocomplete="off" spellcheck="true" placeholder="${esc(q.ph.r)}">${esc(v.r)}</textarea></div>`;
  }
  return h+`</div>`;
 }
@@ -600,6 +605,8 @@ function calcRun(){const d=document.getElementById("calcD"),o=document.getElemen
   const v=new Function("SIN","COS","TAN","ASIN","ACOS","ATAN",`return (${t||0});`)(x=>Math.sin(x*R),x=>Math.cos(x*R),x=>Math.tan(x*R),x=>Math.asin(x)/R,x=>Math.acos(x)/R,x=>Math.atan(x)/R);
   o.textContent=isFinite(v)?"= "+(Math.round(v*10000)/10000):"Error";}catch(e){o.textContent="Check your expression";}}
 function setCER(k,v){const a=ans[3]||{c:"",e:"",r:""};a[k]=v;ans[3]=a;updBank(k,v);refreshChips();}
+function wordsHTML(){const B=QS.find(q=>q.t==="cer").bank;
+ return `<div class="words"><b>Words and ideas a strong answer uses</b>${[["c","Claim"],["e","Evidence"],["r","Reasoning"]].map(([k,l])=>`<div class="wrow"><span class="wl">${l}:</span>${(B[k]||[]).map(([w])=>`<span class="wword">${w}</span>`).join("")}</div>`).join("")}</div>`;}
 function bankHTML(k,text){const L=QS[3].bank[k];if(!L)return"";const u=L.filter(([,re])=>re.test(text||"")).length;
  return `<div class="bank" data-bank="${k}"><span class="bank-l">Word bank <b>${u}/${L.length}</b></span>${L.map(([w,re])=>`<span class="wchip ${re.test(text||"")?"used":""}">${w}</span>`).join("")}</div>`;}
 function updBank(k,text){const el=document.querySelector(`.bank[data-bank="${k}"]`),L=QS[3].bank[k];if(!el||!L)return;const ch=el.querySelectorAll(".wchip");let u=0;
@@ -616,15 +623,22 @@ function next(){if(cur<QS.length-1)go(cur+1);else openReview();}
 function prev(){if(cur>0)go(cur-1);}
 function toggleFlag(){flagged.has(cur)?flagged.delete(cur):flagged.add(cur);render(true);}
 function openReview(){screen="review";render();}
-function submitAll(){autoCheckCER();lockdownOff();screen="results";window.scrollTo(0,0);render();}
-function reviseCER(){if(cerRevised)return;cur=QS.findIndex(q=>q.t==="cer");tab=QS[cur].tab;screen="reviseCER";lockdownOn();render();window.scrollTo(0,0);}
-function saveRevision(){cerRevised=true;autoCheckCER();lockdownOff();screen="results";render();window.scrollTo(0,0);}
+function submitAll(){autoCheckCER();const ci=QS.findIndex(q=>q.t==="cer");cerFirst={a:Object.assign({c:"",e:"",r:""},ans[ci]||{}),checks:selfChecks.slice()};cerStage="self";selfGrade=[null,null,null];lockdownOff();screen="results";window.scrollTo(0,0);render();}
+function reviseCER(){if(cerRevised||cerStage!=="fix")return;cur=QS.findIndex(q=>q.t==="cer");tab=QS[cur].tab;screen="reviseCER";lockdownOn();render();window.scrollTo(0,0);}
+function saveRevision(){cerRevised=true;cerStage="done";autoCheckCER();lockdownOff();screen="results";render();window.scrollTo(0,0);}
+const PARTS=["Claim","Evidence","Reasoning"];
+function fixNoteHTML(){
+ const miss=selfGrade.map((g,k)=>g===false?PARTS[k]:null).filter(Boolean);
+ return `<div class="hint fixnote"><b>Fix your answer.</b> The model answer is hidden now, so use what you remember and the tabs on the left. ${miss.length?`You said you missed something in your <b>${miss.join("</b> and <b>")}</b>.`:"Make your answer stronger."} You get one chance to fix it.</div>`;
+}
+function setSelf(k,v){if(cerStage!=="self")return;selfGrade[k]=v;if(selfGrade.every(g=>g!==null))cerStage="fix";saveState();render(true);}
+function keepCER(){if(cerStage!=="fix")return;cerStage="done";saveState();render(true);}
 function autoCheckCER(){
  const ci=QS.findIndex(q=>q.t==="cer"),kw=QS[ci].kw,a=ans[ci]||{c:"",e:"",r:""};
  const all=((a.c||"")+" "+(a.e||"")+" "+(a.r||"")),c=(a.c||"");
- const claimOK=kw.claim[0].test(c)&&kw.claim[1].test(all);
- const evidenceOK=kw.evidence.filter(p=>p.test(all)).length>=3;
- const reasoningOK=kw.reasoning[0].test(all)&&kw.reasoning[1].test(all);
+ const claimOK=kw.claim.some(p=>p.test(all));
+ const evidenceOK=kw.evidence.filter(p=>p.test(all)).length>=2; /*eased*/
+ const reasoningOK=kw.reasoning.some(p=>p.test(all));
  selfChecks=[claimOK,evidenceOK,reasoningOK];
 }
 function fs(d){fsize=Math.min(24,Math.max(13,fsize+d*2));document.documentElement.style.setProperty("--fs",fsize+"px");}
@@ -647,7 +661,7 @@ function introHTML(){
  return `<div class="screen">
 <h2>Endothermic and Exothermic</h2>
  <div class="phen"><b>Phenomenon:</b> Hydrogen peroxide breaks down very slowly in a bottle. Add a pinch of yeast (which contains an enzyme) and it foams up fast and the bottle gets warm.</div>
- <p><b>About 10 minutes:</b> Questions 1 to 3 take about 6 minutes, and question 4 (Claim, Evidence, Reasoning) takes about 4 minutes. You will see your score and the answers after you turn it in.</p>
+ <p><b>About 10 minutes:</b> Questions 1 to 3 take about 6 minutes, and question 4 (Claim, Evidence, Reasoning) takes about 4 minutes. You will see your score and the answers after you turn it in. For question 4 you will compare your answer with a model answer, grade yourself, and then get one chance to fix it without the model.</p>
  <div class="namebox"><b>Student information</b> (required, used to record your score)
   <div class="row">
    <div class="fld"><label for="sid">Student ID</label><input id="sid" autocomplete="off" inputmode="numeric" value="${esc(student.id)}"></div>
@@ -728,6 +742,7 @@ function detailHTML(i){
 function toggleSelf(k){selfChecks[k]=!selfChecks[k];saveState();$("#cerscore").textContent=score(3);$("#totalscore").textContent=total();}
 function sheetsReady(){return !!sheetURL();}
 function sendToSheet(){
+ if(cerStage&&cerStage!=="done")return;
  const st=$("#sheetStatus");
  if(!sheetsReady()){if(st)st.textContent="This activity isn't connected to your teacher's gradebook sheet yet.";return;}
  const body=new URLSearchParams({studentId:student.id,firstName:student.first,lastName:student.last,period:student.period,teacher:student.teacher,activity:SHEETS_ACTIVITY_NAME,score:String(total()),total:String(MAX_TOTAL),locks:String(lockCount),qlabels:QS.map((q,i)=>"Q"+(i+1)+(q.t==="cer"?" CER":"")).join("|"),qpoints:QS.map((q,i)=>score(i)).join("|"),qmax:QS.map(q=>q.pts).join("|"),when:new Date().toString()});
@@ -738,6 +753,7 @@ function sendToSheet(){
 }
 function csvCell(v){v=String(v==null?"":v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function downloadCSV(){
+ if(cerStage&&cerStage!=="done")return;
  const head=["Student ID","Last Name","First Name","Period","Teacher","Activity","Q1 Match (of 4)","Q2 Two-part (of 2)","Q3 Select all (of 3)","Q4 CER (of 3)","Score","Total","Times Locked","Date"];
  const row=[student.id,student.last,student.first,student.period,student.teacher,ACTIVITY,score(0),score(1),score(2),score(3),total(),MAX_TOTAL,lockCount,new Date().toLocaleString()];
  const csv=head.map(csvCell).join(",")+"\r\n"+row.map(csvCell).join(",")+"\r\n";
@@ -750,24 +766,39 @@ function resultsHTML(){
  const ci=QS.findIndex(q=>q.t==="cer"),cq=QS[ci],ca=ans[ci]||{c:"",e:"",r:""};
  let h=`<div class="screen">
  <h2>Results: ${esc(student.first)} ${esc(student.last)} \u2014 Period ${esc(student.period)} \u2014 ${esc(student.teacher)}</h2>
- <div>Total: <span class="score"><span id="totalscore">${total()}</span> / ${MAX_TOTAL}</span></div>
- <div class="scoregrid">${QS.map((q,i)=>`<span>Question ${i+1}${q.t==="cer"?" (CER, scored by key ideas)":""}</span><b>${q.t==="cer"?`<span id="cerscore">${score(i)}</span>`:score(i)} / ${q.pts}</b>`).join("")}</div>
- <p class="noprint"><button class="btn" onclick="downloadCSV()">Download score (CSV)</button> <button class="btn ghost" onclick="window.print()">Print or save as PDF</button>${sheetsReady()?` <button class="btn ghost" onclick="sendToSheet()">Send my score to my teacher</button>`:""}</p>
- <p class="sheetbox noprint" id="sheetStatus"></p>`;
+ ${cerStage==="done"?`<div>Total: <span class="score"><span id="totalscore">${total()}</span> / ${MAX_TOTAL}</span></div>`:`<div class="hint">Finish <b>Question ${QS.length}</b> at the bottom of this page (grade yourself, then fix your answer or keep it) to see your total and send your score.</div>`}
+ <div class="scoregrid">${QS.map((q,i)=>`<span>Question ${i+1}${q.t==="cer"?" (CER, scored by key ideas)":""}</span><b>${q.t==="cer"?(cerStage==="done"?`<span id="cerscore">${score(i)}</span> / ${q.pts}`:"finish below"):score(i)+" / "+q.pts}</b>`).join("")}</div>
+ ${cerStage!=="done"?"":`<p class="noprint"><button class="btn" onclick="downloadCSV()">Download score (CSV)</button> <button class="btn ghost" onclick="window.print()">Print or save as PDF</button>${sheetsReady()?` <button class="btn ghost" onclick="sendToSheet()">Send my score to my teacher</button>`:""}</p>
+ <p class="sheetbox noprint" id="sheetStatus"></p>`}`;
  QS.forEach((q,i)=>{
   if(q.t==="cer")return;
   const s=score(i),full=s===q.pts;
   h+=`<div class="res ${full?"good":"miss"}"><h4>Question ${i+1}: ${q.label}<span class="tag ${full?"good":"miss"}">${s} / ${q.pts}</span></h4>${detailHTML(i)}<div class="model">${q.why}</div></div>`;
  });
- h+=`<div class="res self"><h4>Question ${QS.length}: Claim, Evidence, Reasoning</h4>
+ const fa=(cerFirst&&cerFirst.a)||ca,fc=(cerFirst&&cerFirst.checks)||selfChecks,nf=fc.filter(Boolean).length;
+ const noCopy=`oncopy="return false" oncut="return false" oncontextmenu="return false" ondragstart="return false" style="user-select:none;-webkit-user-select:none"`;
+ h+=`<div class="res self" id="cerres"><h4>Question ${QS.length}: Claim, Evidence, Reasoning${cerStage==="done"?`<span class="tag good">${score(ci)} / ${cq.pts}</span>`:""}</h4>
   <div class="cap" style="margin:0 0 8px">${cq.prompt}</div>
-  <div><b>Your claim:</b></div><div class="resp">${esc(ca.c||"(blank)")}</div>
-  <div><b>Your evidence:</b></div><div class="resp">${esc(ca.e||"(blank)")}</div>
-  <div><b>Your reasoning:</b></div><div class="resp">${esc(ca.r||"(blank)")}</div>
-  <div class="model" oncopy="return false" style="user-select:none"><b>Model response</b><br><b>Claim:</b> ${cq.model.c}<br><b>Evidence:</b> ${cq.model.e}<br><b>Reasoning:</b> ${cq.model.r}</div>
-  <p><b>Scored by key ideas</b> (1 point each):</p>
-  <div class="checks">${cq.checks.map((c,k)=>`<div class="ck ${selfChecks[k]?"ok":"no"}">${selfChecks[k]?"✓":"✗"} ${c}</div>`).join("")}</div>
- </div>`;
+  <div><b>${cerRevised?"Your first try":"Your answer"}</b></div>
+  <div class="resp"><b>Claim:</b> ${esc(fa.c||"(blank)")}<br><b>Evidence:</b> ${esc(fa.e||"(blank)")}<br><b>Reasoning:</b> ${esc(fa.r||"(blank)")}</div>`;
+ if(cerStage!=="done"){
+  h+=`<div class="model" ${noCopy}><b>Model answer</b> <span class="cap">(study it now: it will be hidden when you fix your answer)</span><br><b>Claim:</b> ${cq.model.c}<br><b>Evidence:</b> ${cq.model.e}<br><b>Reasoning:</b> ${cq.model.r}</div>
+  <div ${noCopy}>${wordsHTML()}</div>
+  <h4 style="margin-top:14px">Step 1: Grade yourself</h4><p class="cap" style="margin:0 0 6px">Compare your answer with the model. Be honest: this is how you find what to fix.</p>
+  <div class="selfg">${cq.checks.map((c,k)=>`<div class="sgrow"><div>${c}</div><div class="sgbtns" role="group" aria-label="${PARTS[k]}"><button type="button" class="sgb ${selfGrade[k]===true?"on yes":""}" aria-pressed="${selfGrade[k]===true}" onclick="setSelf(${k},true)" ${cerStage!=="self"?"disabled":""}>✓ I had this</button><button type="button" class="sgb ${selfGrade[k]===false?"on no":""}" aria-pressed="${selfGrade[k]===false}" onclick="setSelf(${k},false)" ${cerStage!=="self"?"disabled":""}>✗ I missed this</button></div></div>`).join("")}</div>`;
+  if(cerStage==="fix"){
+   const ns=selfGrade.filter(Boolean).length;
+   h+=`<p><b>Your self-grade:</b> ${ns} / ${cq.pts}. <b>Key-idea check:</b> ${nf} / ${cq.pts}.</p>
+   <h4>Step 2: Fix your answer</h4><p class="cap" style="margin:0 0 8px">You get one chance to fix it. The model answer and the word list will be hidden while you write, and copy and paste are turned off.</p>
+   <p class="noprint"><button class="btn" onclick="reviseCER()">Fix my answer</button> <button class="btn ghost" onclick="keepCER()">My answer is complete, keep it</button></p>`;
+  }else h+=`<p class="cap"><b>Mark all ${cq.checks.length} lines</b> to unlock fixing your answer.</p>`;
+ }else{
+  if(cerRevised)h+=`<div><b>Your fixed answer</b></div><div class="resp"><b>Claim:</b> ${esc(ca.c||"(blank)")}<br><b>Evidence:</b> ${esc(ca.e||"(blank)")}<br><b>Reasoning:</b> ${esc(ca.r||"(blank)")}</div>`;
+  h+=`<div class="model" ${noCopy}><b>Model answer</b><br><b>Claim:</b> ${cq.model.c}<br><b>Evidence:</b> ${cq.model.e}<br><b>Reasoning:</b> ${cq.model.r}</div>
+  <p><b>Scored by key ideas</b> (1 point each)${cerRevised?`: first try ${nf} / ${cq.pts}, after fixing <b>${score(ci)} / ${cq.pts}</b>`:""}.</p>
+  <div class="checks">${cq.checks.map((c,k)=>`<div class="ck ${selfChecks[k]?"ok":"no"}">${selfChecks[k]?"✓":"✗"} ${c} <span class="cap">(you said: ${selfGrade[k]===true?"had it":selfGrade[k]===false?"missed it":"—"})</span></div>`).join("")}</div>`;
+ }
+ h+=`</div>`;
  h+=`<p class="noprint" style="margin-top:22px"><button class="btn ghost" style="font-size:.85rem;padding:6px 14px" onclick="teacherReset()">Teacher: clear this device for a new attempt</button></p>`;
  return h+`</div>`;
 }
@@ -780,7 +811,7 @@ const SAVE_HOURS=24;
 let resumeTo=null;
 function saveState(){
  if(screen==="intro"||screen==="resume")return;
- try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,t:Date.now(),screen,cur,tab,ans,flagged:[...flagged],student,selfChecks,cerRevised,lockCount,fsize}));}catch(e){}
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,t:Date.now(),screen,cur,tab,ans,flagged:[...flagged],student,selfChecks,cerRevised,cerStage,selfGrade,cerFirst,lockCount,fsize}));}catch(e){}
 }
 function loadState(){try{const s=localStorage.getItem(SAVE_KEY);return s?JSON.parse(s):null;}catch(e){return null;}}
 function clearState(){try{localStorage.removeItem(SAVE_KEY);}catch(e){}}
@@ -788,7 +819,7 @@ function restoreSaved(){
  const d=loadState();
  if(!d||!d.v||Date.now()-d.t>SAVE_HOURS*3600*1000||!d.screen||d.screen==="intro"){if(d)clearState();return;}
  cur=d.cur||0;tab=d.tab||QS[cur].tab;ans=d.ans||{};flagged=new Set(d.flagged||[]);student=d.student||student;
- selfChecks=d.selfChecks||selfChecks;cerRevised=!!d.cerRevised;lockCount=d.lockCount||0;
+ selfChecks=d.selfChecks||selfChecks;cerRevised=!!d.cerRevised;cerStage=d.cerStage||(d.screen==="results"?"done":"");selfGrade=d.selfGrade||[null,null,null];cerFirst=d.cerFirst||null;lockCount=d.lockCount||0;
  if(d.fsize){fsize=d.fsize;document.documentElement.style.setProperty("--fs",fsize+"px");}
  if(d.screen==="results"){screen="results";}
  else{resumeTo=d.screen;screen="resume";}
@@ -824,7 +855,7 @@ function startOver(){
  if(!codeOK())return;
  clearState();
  screen="intro";cur=0;tab="passage";ans={};flagged=new Set();student={id:"",first:"",last:"",period:"",teacher:""};
- selfChecks=[false,false,false];cerRevised=false;lockCount=0;resumeTo=null;render();
+ selfChecks=[false,false,false];cerRevised=false;cerStage="";selfGrade=[null,null,null];cerFirst=null;lockCount=0;resumeTo=null;render();
 }
 function teacherReset(){
  const c=window.prompt("Teacher code:");

@@ -126,6 +126,10 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 .nfrac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px;font-size:12px;font-weight:600}.nfrac span:last-child{border-top:1.5px solid #16213a}
 .nbridge{margin:4px 0;font-size:13px}.nbridge s{text-decoration-color:#e05252;text-decoration-thickness:1.5px}
 .nmap{width:330px;height:auto;display:block}
+.npic svg{display:block;width:200px;height:auto}.npic{flex:0 0 auto}
+@media print{.npic svg{width:170px}}
+.npicrow{display:flex;justify-content:flex-end;margin-top:2px}
+.ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
 </style>
 </head>
 <body>
@@ -160,7 +164,7 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 
 <script>
 
-const KEY = 'fate_chem_multi_step_conversions_notes_v1';
+const KEY = 'fate_chem_multi_step_conversions_notes_v4';
 const TEACHER_CODE = 'teacher007';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -303,31 +307,33 @@ const MAP = `<svg viewBox="0 0 420 150" class="nmap"><rect x="150" y="50" width=
 const BR2 = (start, f1, f2, ans) => `<div class="nbridge">${start} × ${f1} × ${f2} = <b>${ans}</b></div>`;
 const P1 = [{ head: true },
  { where: T(1), cue: 'Why do some problems take two steps?', notes: `
-  <div class="side"><div><p>Grams, particles, and liters each connect only to {{moles}}. There is no direct path from grams to particles, so you go into moles, then out of moles.</p></div><div>${MAP}</div></div>` },
+  <div class="side"><div><p>On the {{mole map}}, grams, particles, and liters only connect to {{moles|mole}}. There's no {{shortcut}} from grams straight to particles. So some problems take two steps: first convert to moles, then from moles to what you want. A bridge can hold {{more than one factor}}.</p></div><div>${MAP}</div></div>` },
  { where: T(2), cue: 'How do I plan the route?', notes: `
-  <p>Ask: What do I {{have}}? What do I want? If neither end is moles, it takes {{two|2}} steps.</p>
-  <p class="ex yt"><b>Your turn:</b> Moles of Fe → atoms takes {{one|1}} step; grams of CO₂ → molecules takes two.</p>` },
+  <div class="side"><div><p>What do I have? (grams, particles, liters, or moles). Is {{moles in between|moles}}? If what you have and what you want are both not moles, you need two steps: one {{into moles}} and one {{out of moles}}.</p>
+  <p class="ex yt"><b>Your turn:</b> Moles of Fe → atoms takes {{one|1}} step; grams of CO₂ → molecules takes two.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><rect x='10' y='85' width='90' height='44' rx='8' fill='#f1f5f9' stroke='#b45309' stroke-width='2'/><text x='55' y='112' font-size='12' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif'>grams</text><rect x='120' y='85' width='90' height='44' rx='8' fill='#f1f5f9' stroke='#b45309' stroke-width='2'/><text x='165' y='112' font-size='12' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif'>MOLES</text><rect x='230' y='85' width='90' height='44' rx='8' fill='#f1f5f9' stroke='#b45309' stroke-width='2'/><text x='275' y='112' font-size='12' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif'>particles</text><rect x='120' y='160' width='90' height='44' rx='8' fill='#f1f5f9' stroke='#94a3b8' stroke-width='2'/><text x='165' y='187' font-size='12' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif'>liters (gas)</text><defs><marker id='bm4' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0 0L10 5L0 10z' fill='#41536a'/></marker></defs><line x1='100' y1='107' x2='118' y2='107' stroke='#41536a' stroke-width='2.4' marker-end='url(#bm4)'/><defs><marker id='bm5' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0 0L10 5L0 10z' fill='#41536a'/></marker></defs><line x1='210' y1='107' x2='228' y2='107' stroke='#41536a' stroke-width='2.4' marker-end='url(#bm5)'/><defs><marker id='bm6' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0 0L10 5L0 10z' fill='#41536a'/></marker></defs><line x1='165' y1='129' x2='165' y2='158' stroke='#41536a' stroke-width='2.4' marker-end='url(#bm6)'/><text x='109' y='78' font-size='9' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>molar mass</text><text x='219' y='78' font-size='9' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>6.02×10²³</text><text x='200' y='148' font-size='9' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>22.4 L</text></svg></div></div>` },
  { where: T(3), cue: 'How do I convert grams → particles?', notes: `
   ${BR2('36.04 <s>g H₂O</s>', FR('1 <s>mol</s>', '18.02 <s>g</s>'), FR('6.02 × 10²³ molecules', '1 <s>mol</s>'), '1.20 × 10²⁴ molecules')}
-  <p>Step 1: {{divide}} by the molar mass. Step 2: multiply by 6.02 × 10²³.</p>
+  <p>Step 1: grams → moles with the {{molar mass}} (grams on the bottom).</p><p>Step 2: moles → {{particles}} with 6.02 × 10²³ (moles on the bottom). On the calculator: 36.04 ÷ 18.02 × 6.02 ×10ⁿ 23.</p>
   <p class="ex yt"><b>Your turn:</b> 16.05 g CH₄ (16.05 g/mol) = {{6.02 × 10²³|6.02e23|6.02x10^23}} molecules.</p>` },
  { where: T(4), cue: 'How do I convert particles → grams?', notes: `
+  <p>{{Reverse}} the route: particles → moles ({{÷|divide|/}} 6.02 × 10²³), then moles → {{grams}} (× molar mass).</p>
   ${BR2('3.01 × 10²³ <s>molecules</s>', FR('1 <s>mol</s>', '6.02 × 10²³ <s>molecules</s>'), FR('18.02 g', '1 <s>mol</s>'), '9.01 g H₂O')}
   <p class="ex yt"><b>Your turn:</b> 1.204 × 10²⁴ atoms C (12.01 g/mol) = {{24.02}} g.</p>` }
 ];
 const P2 = [{ head: true },
  { where: T(5), cue: 'How do I convert liters ↔ grams?', cueSmall: 'gases at STP', notes: `
   ${BR2('44.8 <s>L O₂</s>', FR('1 <s>mol</s>', '22.4 <s>L</s>'), FR('32.00 g', '1 <s>mol</s>'), '64.00 g O₂')}
-  <p>Liters → moles uses {{22.4}} L/mol; moles → grams uses the molar mass.</p>
+  <p>{{Liters}} → moles uses {{22.4}} L/mol; moles → grams uses the {{molar mass}}.</p><p>Going the other way, {{reverse}} both steps.</p>
   <p class="ex yt"><b>Your turn:</b> 56.04 g N₂ (28.02 g/mol) takes up {{44.8}} L at STP.</p>` },
  { where: T(6), cue: 'How do I convert liters ↔ particles?', notes: `
   ${BR2('22.4 <s>L He</s>', FR('1 <s>mol</s>', '22.4 <s>L</s>'), FR('6.02 × 10²³ atoms', '1 <s>mol</s>'), '6.02 × 10²³ atoms')}
-  <p>Equal volumes of gases at STP have the {{same}} number of particles.</p>` },
+  <p>Liters → moles ({{÷|divide|/}} 22.4), then moles → particles ({{×|x|multiply}} 6.02 × 10²³).</p><p>Equal volumes of gases at {{STP}} have the {{same}} number of particles.</p>` },
  { where: T(7), cue: 'How do I know if it\'s reasonable?', notes: `
-  <p>Estimate the {{moles}} first. Samples you can hold have about 10²² to 10²⁵ particles. A power like 10⁴⁸ means you probably multiplied when you should have {{divided|divide}}.</p>
-  <p class="ex yt"><b>Your turn:</b> 500 g of water ≈ 27.7 mol ≈ {{1.67 × 10²⁵|1.67e25|1.67x10^25}} molecules.</p>` },
+  <div class="side"><div><p>About how many {{moles|mole}} is it? (Compare the grams to the {{molar mass}}, or the liters to {{22.4}}.). Moles × 6.02 × 10²³ should give a power of ten near 10²³ for samples you can hold. If you got a huge power like 10⁴⁸ or a tiny mass for a big volume, you probably {{multiplied}} when you should have {{divided}}.</p>
+  <p class="ex yt"><b>Your turn:</b> 500 g of water ≈ 27.7 mol ≈ {{1.67 × 10²⁵|1.67e25|1.67x10^25}} molecules.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><path d='M140 30 h50 v30 q30 20 30 50 v90 h-110 v-90 q0 -30 30 -50z' fill='rgba(108,184,255,.35)' stroke='#16213a' stroke-width='2'/><text x='165' y='150' font-size='18' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">500 g</text><text x='165' y='214' font-size='11' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>a bottle of water</text></svg></div></div>` },
  { where: T(8), cue: 'How do I spot the mistake?', cueSmall: 'Spot the mistake', notes: `
-  <p class="ex"><b>Example:</b> "88.02 g CO₂ × 6.02 × 10²³/1 mol." Fix: they skipped {{moles}}. <span class="yti"><b>Your turn:</b></span> "11.2 L × 22.4 L/1 mol × …" Fix: the first factor is {{upside down|upsidedown|flipped}}.</p>` }
+  <div class="side"><div><p>When you check a multi-step problem, ask: Did they go through {{moles|mole}}? Is each factor right side up so units {{cancel}}? Did they use the right path (22.4 L only for {{gases at STP|stp}})? Is the answer {{reasonable}}?</p>
+  <p class="ex"><b>Example:</b> "88.02 g CO₂ × 6.02 × 10²³/1 mol." Fix: they skipped {{moles}}. <span class="yti"><b>Your turn:</b></span> "11.2 L × 22.4 L/1 mol × …" Fix: the first factor is {{upside down|upsidedown|flipped}}.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><rect x='10' y='85' width='90' height='44' rx='8' fill='#f1f5f9' stroke='#b45309' stroke-width='2'/><text x='55' y='112' font-size='12' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif'>grams</text><rect x='120' y='85' width='90' height='44' rx='8' fill='#f1f5f9' stroke='#b45309' stroke-width='2'/><text x='165' y='112' font-size='12' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif'>MOLES</text><rect x='230' y='85' width='90' height='44' rx='8' fill='#f1f5f9' stroke='#94a3b8' stroke-width='2'/><text x='275' y='112' font-size='12' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif'>particles</text><rect x='120' y='160' width='90' height='44' rx='8' fill='#f1f5f9' stroke='#b45309' stroke-width='2'/><text x='165' y='187' font-size='12' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif'>liters (gas)</text><defs><marker id='bm1' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0 0L10 5L0 10z' fill='#41536a'/></marker></defs><line x1='100' y1='107' x2='118' y2='107' stroke='#41536a' stroke-width='2.4' marker-end='url(#bm1)'/><defs><marker id='bm2' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0 0L10 5L0 10z' fill='#41536a'/></marker></defs><line x1='210' y1='107' x2='228' y2='107' stroke='#41536a' stroke-width='2.4' marker-end='url(#bm2)'/><defs><marker id='bm3' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0 0L10 5L0 10z' fill='#41536a'/></marker></defs><line x1='165' y1='129' x2='165' y2='158' stroke='#41536a' stroke-width='2.4' marker-end='url(#bm3)'/><text x='109' y='78' font-size='9' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>molar mass</text><text x='219' y='78' font-size='9' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>6.02×10²³</text><text x='200' y='148' font-size='9' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>22.4 L</text></svg></div></div>` }
 ];
 
 let blankId = 0; const BLANKS = [];
@@ -340,13 +346,13 @@ function blanksIn(html, sec) {
 }
 let secN = 0;
 /* word bank: this section's answers, each once, in a mixed-up order */
-function wordBank(n) {
+function wordBank(n) { return '';
   const seen = new Set(), words = [];
   BLANKS.filter(b => b.sec === n).forEach(b => { const k = b.ans.toLowerCase(); if (!seen.has(k)) { seen.add(k); words.push(b.ans); } });
   const h = w => [...w].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7);
   words.sort((x, y) => h(x) - h(y));
   const rep = BLANKS.filter(b => b.sec === n).length > words.length;
-  return words.length ? `<div class="wb"><b>Word bank:</b> ${words.map(w => `<span>${w}</span>`).join('')}${rep ? '<i>(some words are used more than once)</i>' : ''}</div>` : '';
+  return words.length ? `` : '';
 }
 function build(el, rows) {
   $('#' + el).innerHTML = rows.map(r => r.head ? `<div class="cue colhead">Questions / Cues</div><div class="notes colhead">Notes</div>`

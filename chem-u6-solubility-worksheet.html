@@ -896,7 +896,7 @@ function grade(i) {
   if (p.type === 'ms') { const sel = a.sel || []; const good = p.opts.filter((o, k) => o[1] && sel.includes(k)).length, bad = p.opts.filter((o, k) => !o[1] && sel.includes(k)).length; return Math.max(0, good - bad); }
   if (p.type === 'drag') return p.tokens.filter(t => (a.place || {})[t[0]] === t[2]).length;
   if (p.type === 'fill') return p.blanks.filter((b, k) => b[2] === 'arr' ? normArr((a.v || {})[k]) === b[1] : fillMatch((a.v || {})[k], b[1], p.tol)).length;
-  if (p.type === 'write') return p.groups.filter(([, res]) => res.every(re => re.test(a.text || ''))).length;
+  if (p.type === 'write') { const h = p.groups.filter(([, res]) => res.some(re => re.test(a.text || ''))).length, G = p.groups.length || 1; return h === 0 ? 0 : (h * 2 >= G ? p.pts : Math.min(p.pts, Math.max(h, Math.ceil(p.pts * h / G)))); }
   if (p.type === 'build') return buildReport(p, a).filter(x => x[0] === 'y').length;
   return 0;
 }
@@ -988,7 +988,7 @@ function problemHTML(i) {
     ${!lock && it.checked ? '<p class="small muted">Fix the red boxes and check again. Your score counts your first check.</p>' : ''}`;
   if (p.type === 'write') { const t = KEYMODE ? p.model : (a.text || '');
     body = `<textarea id="wtext" class="wbox" ${lock ? 'disabled' : ''} placeholder="Write 2 to 4 sentences.">${esc(t)}</textarea>
-      <div class="bank" id="wbank">${bankChips(p, t)}</div>
+      
       ${chk ? `<div class="model"><b>Model answer:</b> ${p.model}</div><ul class="report">${p.groups.map(([lab, res]) => { const ok = res.every(re => re.test(t)); return `<li class="${ok ? 'y' : 'x'}"><span class="ic">${ok ? '✓' : '✗'}</span><span>${lab}</span></li>`; }).join('')}</ul>` : ''}`; }
   if (p.type === 'build') body = `<div class="builder"><div class="b-fig"><svg id="bsvg"></svg><p class="b-note" id="bcount"></p>${gainLegend}</div><div>
       <fieldset><legend>Nucleus</legend><div class="nuc-in"><label>Protons<input type="number" id="bp" min="0" max="40" inputmode="numeric"></label><label>Neutrons<input type="number" id="bn" min="0" max="40" inputmode="numeric"></label></div></fieldset>
@@ -1032,7 +1032,7 @@ function wireWork() {
     $$('.dbin, .dpool').forEach(b => { b.addEventListener('click', () => { if (W.sel) put(W.sel, b.dataset.b); }); b.addEventListener('dragover', ev => ev.preventDefault()); b.addEventListener('drop', ev => { ev.preventDefault(); put(ev.dataTransfer.getData('text/plain'), b.dataset.b); }); });
   }
   if (p.type === 'fill') $$('.fills input').forEach(inp => inp.addEventListener('input', () => { a.v = a.v || {}; a.v[inp.dataset.k] = inp.value; inp.classList.remove('right', 'wrong'); wsave(); }));
-  if (p.type === 'write') $('#wtext').addEventListener('input', ev => { a.text = ev.target.value; $('#wbank').innerHTML = bankChips(p, a.text); wsave(); });
+  if (p.type === 'write') $('#wtext').addEventListener('input', ev => { a.text = ev.target.value; wsave(); });
   if (p.type === 'write') $('#wtext').addEventListener('paste', ev => ev.preventDefault());
   if (p.type === 'build') mountBuilder(i);
 }

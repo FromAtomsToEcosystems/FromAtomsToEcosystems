@@ -166,6 +166,7 @@ body.keyon .orow::after{content:'key: #' attr(data-key); color:var(--r); font-si
 .gopt{font:inherit; font-weight:600; font-size:16px; padding:12px; border-radius:10px; border:1.5px solid var(--line2); background:var(--panel2); color:var(--text); cursor:pointer} .gopt.ok{border-color:var(--ok); background:#0f2e1d} .gopt.no{border-color:var(--bad); background:#3a0f1a}
 @media (max-width:700px){ .seqrow{grid-template-columns:1fr} .stile{width:24px; height:28px; font-size:14px} .gopts{grid-template-columns:1fr} }
 @media (max-width:700px){ .eq.list{grid-template-columns:minmax(0,1fr) 140px} .eq.grid3{font-size:13px} table.codon{font-size:11px} }
+.wpfb{margin:8px 0 2px;padding:8px 12px;border-left:4px solid #3b82f6;border-radius:8px;background:rgba(59,130,246,.08);font-size:14px}.wpfb .wpmodel{margin-bottom:6px;user-select:none;-webkit-user-select:none}.wpneed span{display:inline-block;margin:3px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid currentColor}.wpneed span.got{color:#16a34a}.wpneed span.miss{color:#dc2626}.wpnote{margin:6px 0 0;font-size:13px;opacity:.8}
 </style>
 </head>
 <body>
@@ -463,12 +464,16 @@ function typedProblem(parent, o){
 }
 
 /* ---------- written answer, scored by key ideas (two tries, like every problem) ---------- */
+function wpFeedback(box,o,ta,P){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
+  if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
+  const t=(ta.value||'').toLowerCase(), cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model;
+  el.hidden=false; el.innerHTML=(cer?`<div class="wpmodel" oncopy="return false" oncontextmenu="return false"><b>Model answer:</b> ${o.model}</div>`:'')+'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div><p class="wpnote">Add what is missing, then check again.</p>'; }
 function writtenProblem(parent, o){
   const P=st(o.id); if(P.val==null) P.val='';
   const box=probShell(parent,o.part,o.num,o.q,o.pts);
   const ta=h('textarea',{class:'wtext',rows:'5','aria-label':'Your answer','data-key':o.model}); ta.value=P.val; box.appendChild(ta);
   let wb=null;
-  if(o.bank){ wb=h('div',{class:'wbank'}); wb.innerHTML='<span class="lbl">Word bank: tap a word to add it to your answer.</span>';
+  if(false&&o.bank){ wb=h('div',{class:'wbank'}); wb.innerHTML='<span class="lbl">Word bank: tap a word to add it to your answer.</span>';
     o.bank.forEach(w=>{ const b=h('button',{type:'button'},w); b.addEventListener('click',()=>{ if(P.checked) return;
       const s=ta.selectionStart!=null?ta.selectionStart:ta.value.length, e=ta.selectionEnd!=null?ta.selectionEnd:s; const pre=ta.value.slice(0,s), post=ta.value.slice(e);
       const add=(pre&&!/\s$/.test(pre)?' ':'')+w+(post&&!/^\s/.test(post)?' ':''); ta.value=pre+add+post; P.val=ta.value; save(); ta.focus(); const c=(pre+add).length; try{ ta.setSelectionRange(c,c); }catch(_){} });
@@ -477,8 +482,8 @@ function writtenProblem(parent, o){
   box.appendChild(h('div',{class:'wkey'},'<b>Key:</b> '+o.model));
   ta.addEventListener('input',()=>{ P.val=ta.value; save(); });
   const ui=actions(box,o);
-  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const n=Math.min(o.pts,hits); return Array.from({length:o.pts},(_,i)=>i<n); };
-  function paint(){ ta.disabled=!!P.checked; if(wb) $$('button',wb).forEach(b=>b.disabled=!!P.checked); ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); }
+  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const G=o.groups.length||1; const n=hits===0?0:Math.min(o.pts, hits*2>=G?o.pts:Math.max(hits,Math.ceil(o.pts*hits/G))); return Array.from({length:o.pts},(_,i)=>i<n); };
+  function paint(){ ta.disabled=!!P.checked; if(wb) $$('button',wb).forEach(b=>b.disabled=!!P.checked); ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P); }
   ui.cb.addEventListener('click',()=>{ if(P.checked) return;
     if(ta.value.trim().split(/\s+/).length<5){ ui.fb.hidden=false; ui.fb.className='fb no'; ui.fb.innerHTML='Write a full answer (at least one complete sentence) before you check.'; return; }
     gradeTry(P,grade(),o.pts); save(); cloudSave(true); paint(); refresh(); });
@@ -1177,7 +1182,7 @@ renderStart();
     (F.questions||[]).forEach(function(q,i){
       h+='<div class="q"><b>'+(i+1)+'. </b>'+(q.q||'')+' <i>('+(q.pts||'')+' pts)</i>';
       var L='ABCDEFGH';
-      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table><div>Word bank: '+(q.chips||[]).join(' · ')+'</div>'; }
+      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table>'; }
       else if(q.type==='two'){ [q.a,q.b].forEach(function(p){ h+='<div style="margin-top:6px">'+p.q+'</div>'+p.opts.map(function(o,j){return '<div class="opt">'+L[j]+'. '+o+'</div>';}).join(''); }); }
       else if(q.type==='sel'){ h+='<div><i>Select all that apply.</i></div>'+q.opts.map(function(o,j){return '<div class="opt">☐ '+o+'</div>';}).join(''); }
       else if(q.type==='sort'){ h+='<div>Sort into: '+q.bins.map(function(b){return '<b>'+b.label+'</b>';}).join(' / ')+'</div>'+q.items.map(function(it){return '<div class="opt">'+it.t+' → <span class="box"></span></div>';}).join(''); }

@@ -39,6 +39,7 @@ textarea:disabled,input:disabled,select:disabled{opacity:.8}
 .sec-foot{display:flex;justify-content:space-between;margin:20px 0}
 .page[hidden]{display:none}
 @media (max-width:640px){.grid2{grid-template-columns:1fr}.brand{display:none}}
+.cercmp{border:1.5px solid var(--line2);border-left:5px solid #3b82f6;border-radius:10px;padding:10px 12px;margin:10px 0}.cercmp h4{margin:0 0 6px}.cerpart{margin:6px 0 10px}.cermodel{margin:3px 0 4px}.cerneed{font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cerneed span{padding:2px 9px;border-radius:999px;border:1px solid var(--line2)}.cerneed span.got{border-color:#16a34a;color:#16a34a}.cerneed span.miss{border-color:#dc2626;color:#dc2626}.cerfixnote{border-left:5px solid #d08a00;background:rgba(208,138,0,.12);border-radius:8px;padding:8px 12px;margin:8px 0}.cerdone{font-weight:600}
 .wbank{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 4px;font-size:13px}.wbank b{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:4px}.wbank span{padding:3px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);color:var(--muted)}.wbank span.hit{background:#14532d;border-color:var(--good);color:#d1fae5}
 .story{font-style:italic;color:var(--muted);border-left:3px solid var(--amber);padding-left:10px}
 .puzzle{background:#0b1322;border:1.5px solid var(--line2);border-radius:12px;padding:12px;margin:8px 0;overflow-x:auto}
@@ -156,8 +157,8 @@ function scoreSection(sec) {
     const gp = ng ? Math.min(sec.pts, sec.gradePts || ng) : 0, cp = sec.pts - gp;
     return Math.round(cp * fill / Math.max(1, nf) + gp * right / Math.max(1, ng)); }
   if (sec.type === 'mc') return sec.qs.reduce((t, q, i) => t + (a && a[i] === q.a ? 1 : 0), 0);
-  if (sec.type === 'short') return sec.qs.reduce((t, q, i) => { const v = a && a[i] || '', hit = q.groups.filter(g => g.every(re => re.test(v))).length, pts = q.pts || 1; return t + (pts > 1 ? Math.min(pts, hit) : (hit >= (q.need || q.groups.length) ? 1 : 0)); }, 0);
-  if (sec.type === 'cer') { const v = a || {}; return ['c', 'e', 'r'].reduce((t, k) => t + (sec.kw[k].filter(re => re.test(v[k] || '')).length >= (sec.need ? sec.need[k] : 1) ? 1 : 0), 0); }
+  if (sec.type === 'short') return sec.qs.reduce((t, q, i) => { const v = a && a[i] || '', hit = q.groups.filter(g => g.some(re => re.test(v))).length, pts = q.pts || 1, G = q.groups.length || 1; return t + (hit === 0 ? 0 : (hit * 2 >= G ? pts : Math.min(pts, Math.max(1, Math.ceil(pts * hit / G))))); }, 0);
+  if (sec.type === 'cer') { const v = a || {}; return ['c', 'e', 'r'].reduce((t, k) => t + (sec.kw[k].filter(re => re.test(v[k] || '')).length >= Math.max(1, Math.ceil((sec.need ? sec.need[k] : 1) / 2)) ? 1 : 0), 0); }
   if (sec.type === 'sim') return sec.pts ? (sec.scoreKey ? Math.min(sec.pts, +S.sim[sec.scoreKey] || 0) : (S.sim[sec.id + '_done'] ? sec.pts : 0)) : 0;
   if (sec.type === 'lock') return a && a.solved ? Math.max(1, sec.pts - (a.hint ? 1 : 0)) : 0;
   return 0;
@@ -189,6 +190,13 @@ function tiles() { $('#tiles').innerHTML = PAGES.map((pg, i) => { const lk = pg.
   $$('#tiles .tile').forEach(t => t.addEventListener('click', () => go(+t.dataset.pg))); }
 function gateTo(n) { if (!CFG.gate || KEYMODE) return n; for (let i = 0; i < n; i++) { if (PAGES[i].secs.some(sec => sec.type === 'lock' && !(S.ans[sec.id] && S.ans[sec.id].solved))) return i; } return n; }
 function go(n) { const want = n; n = gateTo(n); if (n < want && typeof toast === 'function') toast('Open this lock first.'); S.page = Math.max(0, Math.min(PAGES.length - 1, n)); save(); $$('.page').forEach((p, i) => { p.hidden = i !== S.page; }); tiles(); window.scrollTo(0, 0); }
+function wireCerFix() {
+  const CF = S.cerfix || (S.cerfix = {}), sec = id => CFG.sections.find(x => x.id === id);
+  $$('[data-cerfixgo]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.cerfixgo, s = sec(id); CF[id] = { stage: 'edit', first: JSON.parse(JSON.stringify(S.ans[id] || {})), firstPts: scoreSection(s) }; save(); render(); }));
+  $$('[data-cerkeep]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.cerkeep; CF[id] = { stage: 'done', fixed: false }; save(); render(); }));
+  $$('[data-cerfix]').forEach(t => t.addEventListener('input', () => { const a = S.ans[t.dataset.cerfix] || (S.ans[t.dataset.cerfix] = {}); a[t.dataset.k] = t.value; save(); }));
+  $$('[data-cerdone]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.cerdone; CF[id].stage = 'done'; CF[id].fixed = true; save(); render(); }));
+}
 function render() {
   const m = $('#main'); const lk = locked();
   $('#who').textContent = S.student ? `${S.student.first} ${S.student.last} · Period ${S.student.period}` : '';
@@ -202,7 +210,7 @@ function render() {
   });
   m.innerHTML = h;
   $$('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go)));
-  wire(lk);
+  wire(lk); wireCerFix();
   CFG.sections.forEach(sec => { if (sec.type === 'sim') { const el = $('#sim-' + sec.id); if (el && CFG.sims && CFG.sims[sec.sim]) CFG.sims[sec.sim](el, { done: () => { if (!S.sim[sec.id + '_done']) { S.sim[sec.id + '_done'] = true; save(); tiles(); } }, state: S.sim, save, locked: lk, key: KEYMODE }); } });
   missing(); tiles();
 }
@@ -232,8 +240,15 @@ function secHTML(sec, lk) {
     return `<div class="q"><p><b>${i + 1}.</b> ${q.q}</p><div class="opts">${q.o.map((o, k) => `<label class="opt ${show && k === q.a ? 'right' : ''} ${show && pick === k && k !== q.a ? 'wrong' : ''}"><input type="radio" name="mc-${sec.id}-${i}" data-mc="${sec.id}" data-i="${i}" value="${k}" ${pick === k ? 'checked' : ''} ${dis}><span>${o}</span></label>`).join('')}</div>${show && q.x ? `<p class="why">${q.x}</p>` : ''}</div>`; }).join('');
   if (sec.type === 'short') return sec.qs.map((q, i) => { const v = a ? a[i] || '' : '', show = S.submittedAt || KEYMODE;
     return `<div class="q"><p><b>${i + 1}.</b> ${q.q}</p><textarea data-sh="${sec.id}" data-i="${i}" rows="2" ${dis}>${esc(KEYMODE ? q.model : v)}</textarea>${q.bank ? bankChips(q.bank, KEYMODE ? q.model : v, sec.id + '-' + i) : ''}${show && !KEYMODE ? `<p class="why"><b>Model answer:</b> ${q.model}</p>` : ''}</div>`; }).join('');
-  if (sec.type === 'cer') { const v = a || {}, show = S.submittedAt || KEYMODE;
-    return `<p>${sec.q}</p>${['c', 'e', 'r'].map(k => `<label class="lbl">${{ c: 'Claim', e: 'Evidence (use your data)', r: 'Reasoning' }[k]}<textarea data-cer="${sec.id}" data-k="${k}" rows="${k === 'c' ? 2 : 3}" ${dis} placeholder="${esc(sec.ph ? sec.ph[k] : '')}">${esc(KEYMODE ? sec.model[k] : v[k] || '')}</textarea></label>${bankHTML(sec, k, KEYMODE ? sec.model[k] : v[k])}`).join('')}${show && !KEYMODE ? `<p class="why"><b>Model answer:</b> ${sec.model.c} ${sec.model.e} ${sec.model.r}</p>` : ''}`; }
+  if (sec.type === 'cer') { const v = a || {}, CF = S.cerfix || (S.cerfix = {}), F = CF[sec.id] || {}, sub = !!S.submittedAt && !KEYMODE, edit = sub && F.stage === 'edit';
+    const LB = { c: 'Claim', e: 'Evidence (use your data)', r: 'Reasoning' }, NM = { c: 'Claim', e: 'Evidence', r: 'Reasoning' };
+    const boxes = ['c', 'e', 'r'].map(k => `<label class="lbl">${LB[k]}<textarea ${edit ? 'data-cerfix' : 'data-cer'}="${sec.id}" data-k="${k}" rows="${k === 'c' ? 2 : 3}" ${edit ? '' : dis} onpaste="return false" ondrop="return false" placeholder="${esc(sec.ph ? sec.ph[k] : '')}">${esc(KEYMODE ? sec.model[k] : v[k] || '')}</textarea></label>`).join('');
+    if (!sub) return `<p>${sec.q}</p>${boxes}`;
+    if (edit) return `<p>${sec.q}</p><div class="cerfixnote"><b>Fix your answer.</b> The model answer is hidden now. Use what you remember, your data, and the earlier parts. You get one fix.</div>${boxes}<div class="btn-row"><button class="btn primary" type="button" data-cerdone="${sec.id}">Save my fix</button></div>`;
+    const need = k => (sec.bank && sec.bank[k]) || [], nocopy = 'oncopy="return false" oncut="return false" oncontextmenu="return false" style="user-select:none;-webkit-user-select:none"';
+    const cmp = ['c', 'e', 'r'].map(k => `<div class="cerpart"><b>${NM[k]}</b><div class="cermodel" ${nocopy}>${sec.model[k]}</div>${need(k).length ? `<div class="cerneed">A strong ${NM[k].toLowerCase()} has: ${need(k).map(([w, re]) => `<span class="${re.test(v[k] || '') ? 'got' : 'miss'}">${re.test(v[k] || '') ? '✓' : '✗'} ${esc(w)}</span>`).join('')}</div>` : ''}</div>`).join('');
+    const note = F.stage === 'done' ? `<p class="cerdone">${F.fixed ? `First try: <b>${F.firstPts} / ${maxOf(sec)}</b>. After your fix: <b>${scoreSection(sec)} / ${maxOf(sec)}</b>.` : `You kept your first answer: <b>${scoreSection(sec)} / ${maxOf(sec)}</b>.`}</p>` : `<div class="btn-row"><button class="btn primary" type="button" data-cerfixgo="${sec.id}">Fix my answer</button><button class="btn ghost" type="button" data-cerkeep="${sec.id}">My answer is complete</button></div><p class="muted">Compare your answer with the model. A ✗ means your answer is missing that idea. When you fix your answer, the model will be hidden.</p>`;
+    return `<p>${sec.q}</p>${boxes}<div class="cercmp"><h4>Compare with the model answer</h4>${cmp}</div>${note}`; }
   return '';
 }
 function bankChips(bank, text, id) { return `<div class="wbank" data-bank="${id}"><b>Word bank</b>${bank.map(([w, re]) => `<span class="${re.test(text || '') ? 'hit' : ''}">${esc(w)}</span>`).join('')}</div>`; }

@@ -120,6 +120,10 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 
 .pp{display:inline-block;vertical-align:middle;background:#fff;border:1px solid #c9d4df;border-radius:6px;margin:2px}.pp svg{display:block;height:auto}
 .eqrow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-weight:700;font-size:16px;margin:2px 0}
+.npic svg{display:block;width:200px;height:auto}.npic{flex:0 0 auto}
+@media print{.npic svg{width:170px}}
+.npicrow{display:flex;justify-content:flex-end;margin-top:2px}
+.ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
 </style>
 </head>
 <body>
@@ -154,7 +158,7 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 
 <script>
 
-const KEY = 'fate_chem_counting_atoms_notes_v1';
+const KEY = 'fate_chem_counting_atoms_notes_v4';
 const TEACHER_CODE = 'teacher007';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -285,31 +289,32 @@ function particles(f, W = 560, H = 170) {
 const PIC = (f, w, h, cls) => `<span class="pp ${cls || ''}">${particles(f, w, h).replace('class="psvg"', `class="psvg" style="height:${h}px;width:auto"`)}</span>`;
 const P1 = [{ head: true },
  { where: T(1), cue: 'What does a formula tell you?', notes: `
-  <p>Each capital letter starts a new {{element}} symbol. A small number after a symbol is a {{subscript}}: it counts the atoms of the element right before it. No subscript means {{1|one}} atom.</p>
-  <p class="ex"><b>Example:</b> H₂O has 2 H and 1 O. <span class="yti"><b>Your turn:</b></span> NaCl has {{2|two}} different elements.</p>` },
+  <div class="side"><div><p>A {{chemical formula}} tells you which {{elements|element}} are in a substance and {{how many atoms}} of each. Each {{capital letter}} starts a new element symbol: in NaCl, Na is one element and Cl is another. A small number written low after a symbol is a {{subscript}}. No subscript means {{1 atom|1}}.</p>
+  <p class="ex"><b>Example:</b> H₂O has 2 H and 1 O. <span class="yti"><b>Your turn:</b></span> NaCl has {{2|two}} different elements.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><circle cx='179.76' cy='100.0' r='9' fill='#f1f5f9' stroke='#0f172a' stroke-width='1.2'/><circle cx='157.62' cy='112.78253495985831' r='9' fill='#f1f5f9' stroke='#0f172a' stroke-width='1.2'/><circle cx='157.62' cy='87.21746504014169' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><text x='165' y='175' font-size='18' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">H₂O</text><circle cx='30' cy='205' r='6' fill='#f1f5f9' stroke='#0f172a' stroke-width='1'/><text x='40' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>H</text><circle cx='100' cy='205' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1'/><text x='110' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>O</text></svg></div></div>` },
  { where: T(2), cue: 'How do I read subscripts?', notes: `
-  <div class="side"><div><p>CO₂ has {{1|one}} carbon and {{2|two}} oxygen atoms. Add them for the total: {{3|three}} atoms.</p>
+  <div class="side"><div><p>Read a formula one {{element}} at a time. For each element, look for a {{subscript}} right after it.</p><p>Example: glucose, C₆H₁₂O₆. {{6|six}} carbon, {{12|twelve}} hydrogen, 6 oxygen. Add them: 6 + 12 + 6 = {{24}} atoms in one molecule.</p>
   <p class="ex yt"><b>Your turn:</b> CH₄ has {{5|five}} atoms in total.</p></div>${PIC('CO2', 170, 60)}</div>` },
  { where: T(3), cue: 'What does a coefficient do?', notes: `
-  <div class="side"><div><p>A big number in front is a {{coefficient}}. It counts {{molecules}}, so multiply it by every subscript. 3H₂O has H = {{6|six}} and O = {{3|three}}.</p>
+  <div class="side"><div><p>A big number in front of a formula is a {{coefficient}}. It tells how many {{molecules}} there are. {{Multiply}} it by every subscript.</p><p>Example: 3H₂O means three water molecules. H: 3 × 2 = {{6|six}}. O: 3 × 1 = {{3|three}}.</p>
   <p class="ex yt"><b>Your turn:</b> 2CO₂ has {{4|four}} oxygen atoms.</p></div>${PIC('3H2O', 230, 60)}</div>` },
  { where: T(4), cue: 'What about parentheses?', notes: `
-  <div class="side"><div><p>A subscript outside parentheses multiplies everything {{inside}}. Ca(OH)₂ has O = {{2|two}} and H = {{2|two}}.</p>
+  <div class="side"><div><p>Some formulas have a group of atoms in {{parentheses}}. A subscript {{outside}} the parentheses multiplies everything inside.</p><p>Example: Ca(OH)₂. The (OH) group appears twice. Ca: 1. O: 1 × 2 = {{2|two}}. H: 1 × 2 = 2.</p>
   <p class="ex yt"><b>Your turn:</b> Mg(NO₃)₂ has {{6|six}} oxygen atoms.</p></div>${PIC('Ca(OH)2', 130, 90)}</div>` }
 ];
 const P2 = [{ head: true },
  { where: T(5), cue: 'How do I put it all together?', cueSmall: 'subscript × parentheses × coefficient', notes: `
-  <p>Count one unit first, then multiply by the coefficient. 2Ca(OH)₂: Ca = {{2|two}}, O = {{4|four}}, H = {{4|four}}.</p>
-  <p class="ex yt"><b>Your turn:</b> 3Mg(NO₃)₂ has {{6|six}} nitrogen atoms.</p>` },
+  <div class="side"><div><p>For each element: subscript × {{parentheses}} subscript (if any) × {{coefficient}}.</p><p>Example: 2Ca(OH)₂. Ca: 1 × 2 = {{2|two}}. O: 1 × 2 × 2 = {{4|four}}. H: 1 × 2 × 2 = 4. Tip: count one molecule first, then multiply everything by the coefficient.</p>
+  <p class="ex yt"><b>Your turn:</b> 3Mg(NO₃)₂ has {{6|six}} nitrogen atoms.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><circle cx='108.52000000000001' cy='100.0' r='9' fill='#84cc16' stroke='#0f172a' stroke-width='1.2'/><circle cx='102.79276796755258' cy='115.73544068512648' r='9' fill='#3b82f6' stroke='#0f172a' stroke-width='1.2'/><circle cx='88.29090738928646' cy='124.10809379373885' r='9' fill='#3b82f6' stroke='#0f172a' stroke-width='1.2'/><circle cx='71.80000000000001' cy='121.20030188464305' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='61.036324643160974' cy='108.37265310861237' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='61.03632464316097' cy='91.62734689138763' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='71.8' cy='78.79969811535695' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='88.29090738928645' cy='75.89190620626115' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='102.79276796755258' cy='84.26455931487351' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='189.48' cy='100.0' r='9' fill='#84cc16' stroke='#0f172a' stroke-width='1.2'/><circle cx='183.7527679675526' cy='115.73544068512648' r='9' fill='#3b82f6' stroke='#0f172a' stroke-width='1.2'/><circle cx='169.25090738928645' cy='124.10809379373885' r='9' fill='#3b82f6' stroke='#0f172a' stroke-width='1.2'/><circle cx='152.76000000000002' cy='121.20030188464305' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='141.99632464316096' cy='108.37265310861237' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='141.99632464316096' cy='91.62734689138763' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='152.76' cy='78.79969811535695' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='169.25090738928645' cy='75.89190620626115' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='183.7527679675526' cy='84.26455931487351' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='270.44' cy='100.0' r='9' fill='#84cc16' stroke='#0f172a' stroke-width='1.2'/><circle cx='264.71276796755257' cy='115.73544068512648' r='9' fill='#3b82f6' stroke='#0f172a' stroke-width='1.2'/><circle cx='250.21090738928643' cy='124.10809379373885' r='9' fill='#3b82f6' stroke='#0f172a' stroke-width='1.2'/><circle cx='233.72' cy='121.20030188464305' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='222.95632464316094' cy='108.37265310861237' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='222.95632464316094' cy='91.62734689138763' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='233.71999999999997' cy='78.79969811535695' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='250.21090738928643' cy='75.89190620626115' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='264.71276796755257' cy='84.26455931487351' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><text x='165' y='175' font-size='18' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">3Mg(NO₃)₂</text><circle cx='30' cy='205' r='6' fill='#84cc16' stroke='#0f172a' stroke-width='1'/><text x='40' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>Mg</text><circle cx='100' cy='205' r='6' fill='#3b82f6' stroke='#0f172a' stroke-width='1'/><text x='110' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>N</text><circle cx='170' cy='205' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1'/><text x='180' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>O</text></svg></div></div>` },
  { where: T(6), cue: 'How do I read a particle diagram?', notes: `
-  <div class="side"><div><p>Separate clusters show the {{coefficient}}. The atoms inside one cluster show the {{subscripts|subscript}}. 2H₂O is two clusters; H₂O₂ is one.</p>
+  <div class="side"><div><p>In a particle diagram, each {{ball}} is an {{atom}} and atoms touching each other form one {{molecule}}. {{Separate clusters}} are separate molecules, so they show the {{coefficient}}. The atoms inside {{one cluster}} show the {{subscripts|subscript}}.</p>
   <p class="ex yt"><b>Your turn:</b> 3 clusters of 2 oxygen atoms is {{3O₂|3O2}}.</p></div><div>${PIC('2H2O', 170, 60)} ${PIC('H2O2', 90, 60)}</div></div>` },
  { where: T(7), cue: 'Why do both sides match?', notes: `
-  <p>Reactants are on the {{left}} of the arrow; products are on the {{right}}. A balanced equation has the same number of each {{atom|atoms}} on both sides, because atoms are not created or destroyed: conservation of {{mass}}.</p>
+  <p>A chemical equation shows a {{reaction}}. To count atoms on one side, {{count each formula}} and add them up. When both sides have the same number of every atom, the equation is {{balanced}}, which matches the law of {{conservation of mass}}: atoms are {{rearranged}}, never created or destroyed.</p>
   <div class="eqrow">${PIC('2H2', 120, 54)} + ${PIC('O2', 70, 54)} → ${PIC('2H2O', 150, 54)}</div>
   <p class="ex yt"><b>Your turn:</b> 2H₂ + O₂ → 2H₂O has {{4|four}} H on each side.</p>` },
  { where: T(8), cue: 'How do I spot the mistake?', cueSmall: 'Spot the mistake', notes: `
-  <p class="ex"><b>Example:</b> "CO₂ has 2 carbon atoms." Fix: the 2 belongs to {{oxygen|O}}. <span class="yti"><b>Your turn:</b></span> "3H₂O has 2 H." Fix: it has {{6|six}} H.</p>` }
+  <div class="side"><div><p>When you count atoms, check: Did each subscript go with the {{symbol right before it|symbol}}? Did you multiply by the {{coefficient}}? Did a subscript outside {{parentheses|parenthese}} multiply everything inside? Did you count elements with no subscript as {{1}}?</p>
+  <p class="ex"><b>Example:</b> "CO₂ has 2 carbon atoms." Fix: the 2 belongs to {{oxygen|O}}. <span class="yti"><b>Your turn:</b></span> "3H₂O has 2 H." Fix: it has {{6|six}} H.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><circle cx='179.76' cy='100.0' r='9' fill='#475569' stroke='#0f172a' stroke-width='1.2'/><circle cx='157.62' cy='112.78253495985831' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='157.62' cy='87.21746504014169' r='9' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><text x='165' y='175' font-size='18' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">CO₂</text><circle cx='30' cy='205' r='6' fill='#475569' stroke='#0f172a' stroke-width='1'/><text x='40' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>C</text><circle cx='100' cy='205' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1'/><text x='110' y='209' font-size='10' fill='#41536a' text-anchor='start' font-family='Lexend, sans-serif'>O</text></svg></div></div>` }
 ];
 
 let blankId = 0; const BLANKS = [];
@@ -322,13 +327,13 @@ function blanksIn(html, sec) {
 }
 let secN = 0;
 /* word bank: this section's answers, each once, in a mixed-up order */
-function wordBank(n) {
+function wordBank(n) { return '';
   const seen = new Set(), words = [];
   BLANKS.filter(b => b.sec === n).forEach(b => { const k = b.ans.toLowerCase(); if (!seen.has(k)) { seen.add(k); words.push(b.ans); } });
   const h = w => [...w].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7);
   words.sort((x, y) => h(x) - h(y));
   const rep = BLANKS.filter(b => b.sec === n).length > words.length;
-  return words.length ? `<div class="wb"><b>Word bank:</b> ${words.map(w => `<span>${w}</span>`).join('')}${rep ? '<i>(some words are used more than once)</i>' : ''}</div>` : '';
+  return words.length ? `` : '';
 }
 function build(el, rows) {
   $('#' + el).innerHTML = rows.map(r => r.head ? `<div class="cue colhead">Questions / Cues</div><div class="notes colhead">Notes</div>`

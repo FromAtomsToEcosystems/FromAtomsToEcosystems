@@ -83,6 +83,11 @@ table.t th{background:var(--soft)}
 .tile.atom .as{position:relative;z-index:1;font-size:12px;margin-top:4px}
 .yti b{color:#b5610e}
 .ex.yt{border-top:0;margin-top:0;padding-top:2px}.ex.yt b:first-child{color:#b5610e}
+.wb{margin-top:3px;font-size:10.5px;color:#41536a;display:flex;flex-wrap:wrap;gap:3px 5px;align-items:center}.wb b{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#5b6b7a}.wb span{border:1px solid #c9d4df;border-radius:999px;padding:0 6px;background:#f7fafc}.wb i{font-size:10px}
+.npic svg{display:block;width:200px;height:auto}.npic{flex:0 0 auto}
+@media print{.npic svg{width:170px}}
+.npicrow{display:flex;justify-content:flex-end;margin-top:2px}
+.ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
 </style>
 </head>
 <body>
@@ -121,7 +126,7 @@ table.t th{background:var(--soft)}
 
 <script>
 const TEACHER_CODE="trends"; /* unlock code = last word of the lesson title, any capitalization */
-const KEY="fate_chem_u2_trends_cornell_v1";
+const KEY="fate_chem_u2_trends_cornell_v4";
 /* {{answer}} becomes a blank. {{answer|alt}}: the first answer shows in the key. */
 const RAD={Li:167,K:243,Na:190,Ne:38,F:42,Cl:79,Mg:145,O:48};
 const T=(sym,sec)=>`<div class="where"><span class="tile atom"><i>${sec}</i><span class="ab" style="--f:${((RAD[sym]-31)/212).toFixed(3)}"></span><span class="as">${sym}</span></span>Section ${sec}</div>`;
@@ -130,51 +135,57 @@ const MAP=`<div class="tmap" aria-label="Blank outline of the main-group periodi
 const P1=[
  {head:true},
  {where:T("Li",1),cue:"What is a periodic trend?",notes:`
-  <p>A periodic trend is a {{pattern}} in a property that repeats in every row of the periodic table.</p>
-  <p>A {{period}} is a row (left to right). A {{group}} is a column (top to bottom).</p>
-  <p class="ex"><b>Example:</b> Sodium and chlorine are in the same {{period}}, so going from Na to Cl is moving {{across}} the table.</p>
+  <p>A period is a {{row}} (left to right). A group is a {{column}} (top to bottom). Every trend in this lesson has {{two directions}}: across a period and down a group. You will study three trends: {{atomic radius}}, {{ionization energy}}, and {{electronegativity}}.</p>
+  
+  <p class="ex"><b>Example:</b> Sodium and chlorine are in the same {{period}}, so going from Na to Cl is moving across the table.</p>
   <p class="ex yt"><b>Your turn:</b> Sodium and potassium are in the same {{group}}.</p>`},
  {where:T("K",2),cue:"What is atomic radius? How does it change?",notes:`
-  <p>Atomic radius is the distance from the {{nucleus}} to the {{outer}} electrons. It is measured in {{picometers|pm}}.</p>
+  <p>The {{atomic radius}} is the distance from the center of the nucleus to the {{outer electrons}}. Atoms are tiny, so we measure them in {{picometers|picometer}} (pm). Down a group, atoms get {{larger}}. Across a period, atoms get {{smaller}}. So the largest atoms are in the {{bottom left}} of the table, and the smallest are in the {{top right}}.</p>
   ${TR('{{decreases|gets smaller}}','{{increases|gets larger}}')}
   <p class="ex"><b>Example:</b> Which is larger, lithium or fluorine? {{lithium|Li}}</p>
   <p class="ex yt"><b>Your turn:</b> Which is larger, magnesium or barium? {{barium|Ba}}</p>`},
  {where:T("Na",3),cue:"Why does atomic radius change?",notes:`
-  <p><b>Down a group:</b> each atom has one more {{shell}}, so the outer electrons are {{farther}} from the nucleus. Inner electrons also {{shield|block}} some of the nucleus's pull.</p>
-  <p><b>Across a period:</b> the number of shells stays the {{same}}, but each atom has one more {{proton}}. The stronger pull draws the electrons {{in|closer}}.</p>
+  <p>Shells. Going down a group, each atom has {{one more shell}}. The outer electrons are {{farther}} from the nucleus, and the inner electrons {{shield}} (block) some of the nucleus's pull. The atom gets larger. Protons. Going across a period, the number of shells {{stays the same}}, but each atom has {{one more proton}}. The atom gets smaller.</p>
+  
   <p class="ex"><b>Example:</b> Potassium is larger than sodium because it has more {{shells}}.</p>
   <p class="ex yt"><b>Your turn:</b> Oxygen is smaller than carbon because it has more {{protons}} pulling the same number of shells.</p>`},
  {where:T("Ne",4),cue:"What is ionization energy? How does it change?",notes:`
-  <p>Ionization energy is the energy needed to {{remove}} one outer electron from an atom.</p>
+  <p>{{Ionization energy}} is the energy needed to {{remove}} one outer electron from an atom. A high value means the atom holds its electrons {{tightly}}. In a small atom, the outer electrons are {{close}} to the nucleus, so they are held tightly and are {{hard to remove}}. In a large atom, they are far away and {{easy to remove}}.</p>
   ${TR('{{increases|gets higher}}','{{decreases|gets lower}}')}
-  <p>Smaller atoms hold their outer electrons {{tighter|more tightly}}, so they are harder to remove.</p>
+  
   <p class="ex"><b>Example:</b> Which has the higher ionization energy, sodium or chlorine? {{chlorine|Cl}}</p>
   <p class="ex yt"><b>Your turn:</b> Which has the higher ionization energy, lithium or potassium? {{lithium|Li}}</p>`}
 ];
 const P2=[
  {head:true},
  {where:T("F",5),cue:"What is electronegativity? How does it change?",notes:`
-  <p>Electronegativity is how strongly an atom {{pulls}} on {{shared}} electrons in a bond. The highest is {{fluorine|F}}. {{Noble gases|noble gas}} are left out because they rarely bond.</p>
+  <p>When two atoms bond, they can {{share}} a pair of electrons. {{Electronegativity}} measures how strongly an atom pulls on those {{shared electrons}}. Same reason again: a {{small atom}} lets shared electrons get close to its nucleus, so it {{pulls harder|harder}}.</p>
   ${TR('{{increases|gets higher}}','{{decreases|gets lower}}')}
   <p class="ex"><b>Example:</b> In an H–Cl bond, shared electrons stay closer to {{chlorine|Cl}}. <span class="yti"><b>Your turn:</b></span> In an H–O bond, they stay closer to {{oxygen|O}}.</p>`},
  {where:T("Cl",6),cue:"How does atomic radius explain the other two trends?",cueSmall:"Small atom, strong grip",notes:`
-  <p>Smaller atomic radius → outer electrons are {{closer}} to the nucleus → the nucleus pulls on them {{harder|more}} → {{higher}} ionization energy and {{higher}} electronegativity.</p>
-  <div class="mapwrap">${MAP}<div><p style="margin:0">Draw arrows on the table.<br>Largest radius corner: {{bottom left}}<br>Highest IE and EN corner: {{top right}}</p></div></div>
+  <p>All three trends come from the same idea: how {{close}} the outer electrons are to the nucleus. So if you know which atom is smaller, you already know the other two. The shortcut: learn the {{atomic radius}} trend, then {{flip}} it. Radius grows toward the bottom left. Ionization energy and electronegativity grow toward the top right.</p>
+  <div class="mapwrap">${MAP}<div><p style="margin:0">Draw arrows on the table.<br>Largest radius corner: bottom left<br>Highest IE and EN corner: top right</p></div></div>
   <p class="ex"><b>Example:</b> Magnesium vs. sulfur: larger radius {{Mg|magnesium}}, higher ionization energy {{S|sulfur}}, higher electronegativity {{S|sulfur}}</p>
-  <p class="ex yt"><b>Your turn:</b> Oxygen has a higher electronegativity than lithium because oxygen is {{smaller}}, so its outer electrons are {{closer}} to the nucleus and pulled {{harder}}.</p>`},
+  <p class="ex yt"><b>Your turn:</b> Oxygen has a higher electronegativity than lithium because oxygen is smaller, so its outer electrons are {{closer}} to the nucleus and pulled harder.</p>`},
  {where:T("Mg",7),cue:"How do I rank elements by a trend?",notes:`
+  <p>Find each element's {{period}} and {{group}}. Rank by {{atomic radius}} first: lower and farther left means larger. If the question asks about ionization energy or electronegativity, {{flip}} the radius order.</p>
   <ol><li>Find each element's {{period}} and {{group}}.</li>
-  <li>Rank by atomic radius: lower and farther {{left}} means larger.</li>
+  <li>Rank by atomic radius: lower and farther left means larger.</li>
   <li>For ionization energy or electronegativity, {{flip}} the radius order.</li></ol>
   <p class="ex"><b>Example:</b> F, Br, Cl, highest to lowest electronegativity: {{F, Cl, Br|F,Cl,Br}}. <span class="yti"><b>Your turn:</b></span> Na, Al, Mg, lowest to highest ionization energy: {{Na, Mg, Al|Na,Mg,Al}}</p>`},
  {where:T("O",8),cue:"How do I check a claim about a trend?",cueSmall:"Spot the mistake",notes:`
-  <p>Check the {{direction}} (which is larger or higher) and the {{reason}} (shells or protons).</p>
+  <p>A claim about a trend has two parts: the {{direction}} (which atom is larger, or has the higher value) and the {{reason}} (more {{shells|shell}} down a group, or more {{protons|proton}} pulling the same shells across a period). A claim can be wrong in either part.</p>
   <p class="ex"><b>Example:</b> "Chlorine is larger than sodium because it has more protons." Fix: chlorine is {{smaller}}.</p>`}
 ];
 let blankId=0;const BLANKS=[];
+let WBSEC=0;
+function wordBank(n){ return '';const seen=new Set(),words=[];BLANKS.filter(b=>b.sec===n).forEach(b=>{const k=b.ans.toLowerCase();if(!seen.has(k)){seen.add(k);words.push(b.ans);}});
+ const h=w=>[...w].reduce((t,c)=>(t*31+c.charCodeAt(0))%9973,7);words.sort((x,y)=>h(x)-h(y));
+ const rep=BLANKS.filter(b=>b.sec===n).length>words.length;
+ return words.length?``:"";}
 function blanksIn(html){
  return html.replace(/\{\{([^}]+)\}\}/g,(m,a)=>{
-  const alts=a.split("|"),id="b"+(blankId++);BLANKS.push({id,ans:alts[0]});
+  const alts=a.split("|"),id="b"+(blankId++);BLANKS.push({id,ans:alts[0],sec:WBSEC});
   const w=Math.max(4,alts[0].length+2);
   return `<input class="b" id="${id}" style="width:${w}ch" aria-label="Blank" autocomplete="off">`;
  });
@@ -182,7 +193,7 @@ function blanksIn(html){
 function build(el,rows){
  document.getElementById(el).innerHTML=rows.map(r=>r.head
   ?`<div class="cue colhead">Questions / Cues</div><div class="notes colhead">Notes</div>`
-  :`<div class="cue">${r.where||""}${r.cue}${r.cueSmall?`<small>${r.cueSmall}</small>`:""}</div><div class="notes">${blanksIn(r.notes)}</div>`).join("");
+  :`<div class="cue">${r.where||""}${r.cue}${r.cueSmall?`<small>${r.cueSmall}</small>`:""}</div><div class="notes">${(WBSEC++,blanksIn(r.notes))}${wordBank(WBSEC)}</div>`).join("");
 }
 build("p1",P1);build("p2",P2);
 

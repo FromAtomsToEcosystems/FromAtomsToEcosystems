@@ -127,6 +127,10 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 .nbridge{margin:4px 0;font-size:13px}.nbridge s{text-decoration-color:#e05252;text-decoration-thickness:1.5px}
 .nmap{width:330px;height:auto;display:block}
 .ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
+.npic svg{display:block;width:200px;height:auto}.npic{flex:0 0 auto}
+@media print{.npic svg{width:170px}}
+.npicrow{display:flex;justify-content:flex-end;margin-top:2px}
+.ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
 </style>
 </head>
 <body>
@@ -161,7 +165,7 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 
 <script>
 
-const KEY = 'fate_chem_solubility_notes_v1';
+const KEY = 'fate_chem_solubility_notes_v4';
 const TEACHER_CODE = 'teacher007';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -307,23 +311,25 @@ const SOLN = (gas) => { const D = { k: [13, 21, 32, 46, 64, 85, 110, 138, 169, 2
   return `<svg viewBox="0 0 215 112" width="200" height="104"><path d="M24 6V96H210" fill="none" stroke="#334155" stroke-width="1.2"/>${gas ? line(D.n, '#7c3aed') + '<text x="60" y="20" font-size="8" fill="#7c3aed">NH₃ (gas)</text>' : line(D.k, '#ea580c') + '<text x="150" y="20" font-size="8" fill="#ea580c">KNO₃</text><circle cx="' + X(40) + '" cy="' + Y(64) + '" r="2.5" fill="#c48a10"/><text x="' + (X(40) + 4) + '" y="' + (Y(64) + 3) + '" font-size="7" fill="#c48a10">64 g @ 40 °C</text>'}<text x="116" y="108" font-size="7" text-anchor="middle" fill="#334155">temperature (°C) →</text></svg>`; };
 const P1 = [{ head: true },
  { where: T(1), cue: 'What is solubility?', notes: `
-  <p>The {{solute}} dissolves in the solvent. Solubility is the {{most|maximum}} solute that can dissolve in 100 g of water at a given temperature.</p>` },
+  <p>A {{solution}} is a mixture where one substance, the {{solute}}, is spread evenly through another, the {{solvent}}. In {{salt}} {{water}}, salt is the solute and water is the solvent. {{Solubility}} is the most solute that can dissolve in a given amount of solvent at a given {{temperature}}, usually written as grams per {{100 g|100}} of water.</p>` },
  { where: T(2), cue: 'Three kinds of solutions', notes: `
-  <p>Unsaturated: more can {{dissolve}}. Saturated: holds the maximum. {{Supersaturated}}: more than the maximum; unstable.</p>` },
+  <p>{{Unsaturated}}: less solute than the maximum; {{more can still dissolve}}. {{Saturated}}: exactly the maximum; no more will dissolve (extra solid just sits on the bottom). {{Supersaturated}}: more than the maximum, made by carefully {{cooling}} a hot saturated solution. It's {{unstable}}: one {{seed crystal}} makes the extra solute crystallize out (like rock candy or a heat pack).</p>` },
  { where: T(3), cue: 'How do I read a solubility curve?', notes: `
-  <div class="side"><div><p>Go up from the temperature to the curve, then across. KNO₃ at 40 °C: {{64}} g per 100 g water.</p></div><div>${SOLN(false)}</div></div>` },
+  <div class="side"><div><p>A {{solubility curve}} graphs how much solute dissolves in {{100 g|100}} of water at each temperature. Go up from the temperature to the curve, then across to read the solubility. Each line is {{saturated}}: it's the {{maximum}}.</p></div><div>${SOLN(false)}</div></div>` },
  { where: T(4), cue: 'Where is the point?', notes: `
-  <p>Below the curve: {{unsaturated}}. On the curve: {{saturated}}. Above the curve: supersaturated.</p>` }
+  <p>A point {{below}} the curve is unsaturated; a point {{on}} the curve is saturated.</p><p>A point {{above}} the curve is either {{supersaturated}} (if it was cooled carefully) or saturated with extra {{solid}} on the bottom.</p>` }
 ];
 const P2 = [{ head: true },
  { where: T(5), cue: 'How much more? How many crystals?', notes: `
+  <p>How much more can dissolve? Subtract: (solubility at that temperature) − (amount {{already dissolved}}). How much {{crystallizes|crystallize}} when cooled? A saturated solution cooled to a lower temperature {{can't hold|cant hold}} as much. Subtract: (amount dissolved) − (solubility at the {{new temperature}}).</p>
   <p class="ex yt"><b>Your turn:</b> 30 g KNO₃ at 40 °C: {{34}} g more can dissolve. Saturated KNO₃ cooled from 60 °C (110 g) to 20 °C (32 g): {{78}} g crystallizes.</p>` },
  { where: T(6), cue: 'What about gases?', notes: `
-  <div class="side"><div><p>Gases dissolve {{better|more}} in cold water and under high pressure. Warm soda goes {{flat}} faster.</p></div><div>${SOLN(true)}</div></div>` },
+  <div class="side"><div><p>Most solids dissolve better in {{hot water}}. Gases are the opposite: they dissolve better in {{cold water}}. Warm gas particles move fast enough to {{escape}} the liquid. That's why the NH₃ curve slopes down, warm soda goes {{flat}}, and warm lakes hold less {{oxygen}} for fish. {{Higher pressure}} helps gases dissolve.</p></div><div>${SOLN(true)}</div></div>` },
  { where: T(7), cue: 'Faster vs. more', notes: `
-  <p>Stirring and crushing make a solid dissolve {{faster}}. Only {{temperature}} changes how much can dissolve.</p>` },
+  <p>Two different questions: how fast does it dissolve (rate), and how much can dissolve (solubility)? {{Stirring}}, crushing into {{smaller pieces}}, and heating all make a solid dissolve {{faster}}. Only changing the {{temperature}} (or the solvent, or pressure for gases) changes how much can dissolve.</p>` },
  { where: T(8), cue: 'How do I spot the mistake?', cueSmall: 'Spot the mistake', notes: `
-  <p class="ex"><b>Example:</b> "Stirring lets more dissolve." Fix: stirring only makes it dissolve {{faster}}. <span class="yti"><b>Your turn:</b></span> "Gases dissolve better in hot water." Fix: gases dissolve better in {{cold}} water.</p>` }
+  <div class="side"><div><p>When you check a solubility answer, ask: Did they confuse dissolving faster with dissolving more? Did they remember gases are the opposite? Did they compare the amount to the curve at the {{right temperature}}? When cooling, did they subtract what stays dissolved?</p>
+  <p class="ex"><b>Example:</b> "Stirring lets more dissolve." Fix: stirring only makes it dissolve faster. <span class="yti"><b>Your turn:</b></span> "Gases dissolve better in hot water." Fix: gases dissolve better in {{cold}} water.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><line x1='52' y1='178.0' x2='312' y2='178.0' stroke='#94a3b8' stroke-width='.8' opacity='.7'/><text x='47' y='182' font-size='10' fill='#41536a' text-anchor='end' font-family='Lexend, sans-serif'>0</text><line x1='52' y1='138.0' x2='312' y2='138.0' stroke='#94a3b8' stroke-width='.8' opacity='.7'/><text x='47' y='142' font-size='10' fill='#41536a' text-anchor='end' font-family='Lexend, sans-serif'>4</text><line x1='52' y1='98.0' x2='312' y2='98.0' stroke='#94a3b8' stroke-width='.8' opacity='.7'/><text x='47' y='102' font-size='10' fill='#41536a' text-anchor='end' font-family='Lexend, sans-serif'>8</text><line x1='52' y1='58.0' x2='312' y2='58.0' stroke='#94a3b8' stroke-width='.8' opacity='.7'/><text x='47' y='62' font-size='10' fill='#41536a' text-anchor='end' font-family='Lexend, sans-serif'>12</text><line x1='52' y1='18.0' x2='312' y2='18.0' stroke='#94a3b8' stroke-width='.8' opacity='.7'/><text x='47' y='22' font-size='10' fill='#41536a' text-anchor='end' font-family='Lexend, sans-serif'>16</text><line x1='52.0' y1='178' x2='52.0' y2='182' stroke='#41536a' stroke-width='1'/><text x='52' y='193' font-size='10' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>0</text><line x1='104.0' y1='178' x2='104.0' y2='182' stroke='#41536a' stroke-width='1'/><text x='104' y='193' font-size='10' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>10</text><line x1='156.0' y1='178' x2='156.0' y2='182' stroke='#41536a' stroke-width='1'/><text x='156' y='193' font-size='10' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>20</text><line x1='208.0' y1='178' x2='208.0' y2='182' stroke='#41536a' stroke-width='1'/><text x='208' y='193' font-size='10' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>30</text><line x1='260.0' y1='178' x2='260.0' y2='182' stroke='#41536a' stroke-width='1'/><text x='260' y='193' font-size='10' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>40</text><line x1='312.0' y1='178' x2='312.0' y2='182' stroke='#41536a' stroke-width='1'/><text x='312' y='193' font-size='10' fill='#41536a' text-anchor='middle' font-family='Lexend, sans-serif'>50</text><line x1='52' y1='178' x2='312' y2='178' stroke='#41536a' stroke-width='1.6'/><line x1='52' y1='178' x2='52' y2='14' stroke='#41536a' stroke-width='1.6'/><text x='182' y='209' font-size='11' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif'>temperature (°C)</text><text x='12' y='98' font-size='11' fill='#16213a' text-anchor='middle' transform='rotate(-90 12 98)' font-family='Lexend, sans-serif'>O₂ dissolved (mg/L)</text><path d='M52.0 32.0 C60.7 37.5 86.7 55.8 104.0 65.0 C121.3 74.2 138.7 80.8 156.0 87.0 C173.3 93.2 190.7 97.5 208.0 102.0 C225.3 106.5 242.7 110.7 260.0 114.0 C277.3 117.3 303.3 120.7 312.0 122.0' fill='none' stroke='#1f7aa8' stroke-width='2.6'/><text x='308' y='115' font-size='11' fill='#1f7aa8' text-anchor='end' font-family='Lexend, sans-serif' font-weight="700">oxygen</text></svg></div></div>` }
 ];
 
 let blankId = 0; const BLANKS = [];
@@ -336,13 +342,13 @@ function blanksIn(html, sec) {
 }
 let secN = 0;
 /* word bank: this section's answers, each once, in a mixed-up order */
-function wordBank(n) {
+function wordBank(n) { return '';
   const seen = new Set(), words = [];
   BLANKS.filter(b => b.sec === n).forEach(b => { const k = b.ans.toLowerCase(); if (!seen.has(k)) { seen.add(k); words.push(b.ans); } });
   const h = w => [...w].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7);
   words.sort((x, y) => h(x) - h(y));
   const rep = BLANKS.filter(b => b.sec === n).length > words.length;
-  return words.length ? `<div class="wb"><b>Word bank:</b> ${words.map(w => `<span>${w}</span>`).join('')}${rep ? '<i>(some words are used more than once)</i>' : ''}</div>` : '';
+  return words.length ? `` : '';
 }
 function build(el, rows) {
   $('#' + el).innerHTML = rows.map(r => r.head ? `<div class="cue colhead">Questions / Cues</div><div class="notes colhead">Notes</div>`

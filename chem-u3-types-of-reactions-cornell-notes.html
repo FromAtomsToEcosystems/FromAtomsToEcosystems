@@ -121,6 +121,10 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 .pp{display:inline-block;vertical-align:middle;background:#fff;border:1px solid #c9d4df;border-radius:6px;margin:2px}.pp svg{display:block;height:auto}
 .eqrow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-weight:700;font-size:16px;margin:2px 0}
 .eqrow .eqt{font-size:11.5px;color:#41536a;margin-left:6px}.eqrow b{font-size:14px}
+.npic svg{display:block;width:200px;height:auto}.npic{flex:0 0 auto}
+@media print{.npic svg{width:170px}}
+.npicrow{display:flex;justify-content:flex-end;margin-top:2px}
+.ntbl{border-collapse:collapse;font-size:12px;margin:2px 0}.ntbl th,.ntbl td{border:1px solid #cbd5e1;padding:2px 8px}.ntbl th{background:#eaf1fb}
 </style>
 </head>
 <body>
@@ -155,7 +159,7 @@ table.t.mini{width:auto;font-size:12.5px;margin:2px 0}table.t.mini th,table.t.mi
 
 <script>
 
-const KEY = 'fate_chem_types_of_reactions_notes_v1';
+const KEY = 'fate_chem_types_of_reactions_notes_v4';
 const TEACHER_CODE = 'teacher007';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -290,30 +294,31 @@ const PIC = (f, w, h) => `<span class="pp">${particles(f, w, h).replace('class="
 const EQ = (l, r, h = 54) => `<div class="eqrow">${l.map(f => PIC(f, 10, h)).join('<b>+</b>')}<b>→</b>${r.map(f => PIC(f, 10, h)).join('<b>+</b>')}<span class="eqt">${l.map(fmt).join(' + ')} → ${r.map(fmt).join(' + ')}</span></div>`;
 const P1 = [{ head: true },
  { where: T(1), cue: 'How do we sort reactions?', notes: `
-  <p>In every reaction, atoms {{rearrange}} into new substances. We sort reactions by the pattern of how they rearrange. Start by counting the substances on each side: the {{reactants}} (left) and the {{products}} (right).</p>
+  <p>Chemists sort reactions by how the {{atoms}} {{rearrange}}. Letters stand for elements or groups. Many reactants → 1 product points to {{synthesis}}. 1 reactant → many products points to {{decomposition}}.</p>
   <p class="ex"><b>Example:</b> 2Mg + O₂ → 2MgO has 1 product. <span class="yti"><b>Your turn:</b></span> CaCO₃ → CaO + CO₂ has {{1|one}} reactant.</p>` },
  { where: T(2), cue: 'What is synthesis?', cueSmall: 'A + B → AB', notes: `
-  <p>In synthesis, two or more reactants combine into {{one}} product.</p>${EQ(['2Na', 'Cl2'], ['2NaCl'])}
+  <p>In a {{synthesis reaction}}, two or more reactants combine to make {{one product}}: A + B → {{AB|ab}}. {{Rusting}} (4Fe + 3O₂ → 2Fe₂O₃) is also synthesis.</p>${EQ(['2Na', 'Cl2'], ['2NaCl'])}
   <p class="ex yt"><b>Your turn:</b> N₂ + 3H₂ → 2NH₃ is {{synthesis}}.</p>` },
  { where: T(3), cue: 'What is decomposition?', cueSmall: 'AB → A + B', notes: `
-  <p>In decomposition, {{one}} reactant breaks into two or more products. It is the reverse of {{synthesis}}.</p>${EQ(['2H2O'], ['2H2', 'O2'])}
+  <p>In a {{decomposition reaction}}, {{one reactant}} {{breaks down}} into two or more products: AB → A + B. It is the {{reverse}} of synthesis. Heating {{limestone}} also decomposes it: CaCO₃ → CaO + CO₂.</p>${EQ(['2H2O'], ['2H2', 'O2'])}
   <p class="ex yt"><b>Your turn:</b> 2HgO → 2Hg + O₂ is {{decomposition}}.</p>` },
  { where: T(4), cue: 'What is single replacement?', cueSmall: 'A + BC → AC + B', notes: `
-  <p>A lone {{element}} replaces another element in a {{compound}}. Metals replace metals (or H); nonmetals replace nonmetals.</p>${EQ(['Zn', '2HCl'], ['ZnCl2', 'H2'])}
+  <p>In a {{single replacement reaction}}, an {{element}} replaces another element in a {{compound}}: A + BC → AC + B. Think of a {{dance}}: A cuts in and takes C, and B is left alone. A {{metal}} replaces a metal (or hydrogen); a {{nonmetal}} replaces a nonmetal.</p>${EQ(['Zn', '2HCl'], ['ZnCl2', 'H2'])}
   <p class="ex yt"><b>Your turn:</b> Fe + CuSO₄ → FeSO₄ + {{Cu}}</p>` }
 ];
 const P2 = [{ head: true },
  { where: T(5), cue: 'What is double replacement?', cueSmall: 'AB + CD → AD + CB', notes: `
-  <p>Two compounds trade {{partners}}. A solid that forms is a {{precipitate}}.</p>${EQ(["AgNO3", "NaCl"], ["AgCl", "NaNO3"], 58)}
+  <p>In a {{double replacement reaction}}, two compounds {{trade partners}}: AB + CD → AD + CB. The {{positive parts}} (usually metals) {{swap}} their negative partners. Often one product is a {{solid}} that falls out of the solution, called a {{precipitate}}.</p>${EQ(["AgNO3", "NaCl"], ["AgCl", "NaNO3"], 58)}
   <p class="ex yt"><b>Your turn:</b> AgNO₃ + KCl → {{AgCl}} + KNO₃</p>` },
  { where: T(6), cue: 'What is combustion?', cueSmall: 'fuel + O₂ → CO₂ + H₂O', notes: `
-  <p>A fuel burns in {{oxygen|O2|O₂}}. When the fuel has C and H, the products are always {{carbon dioxide|CO2|CO₂}} and {{water|H2O|H₂O}}.</p>${EQ(['CH4', '2O2'], ['CO2', '2H2O'])}
+  <p>In a {{combustion reaction}}, a fuel burns in {{oxygen}} (O₂), releasing energy as {{heat and light}}. When the fuel contains carbon and hydrogen (a {{hydrocarbon}}), the products are always {{CO₂|co2}} and {{H₂O|h2o}}. Fuel + O₂ → CO₂ + H₂O. Example: CH₄ + 2O₂ → CO₂ + 2H₂O (a gas stove).</p>${EQ(['CH4', '2O2'], ['CO2', '2H2O'])}
   <p class="ex yt"><b>Your turn:</b> C₃H₈ + 5O₂ → 3CO₂ + 4H₂O is {{combustion}}.</p>` },
  { where: T(7), cue: 'How do I classify any reaction?', notes: `
-  <p>Check in order: O₂ in, CO₂ + H₂O out → combustion. One product → synthesis. One reactant → decomposition. Lone element on each side → single replacement. Partners trade → double replacement.</p>
+  <p>Is O₂ a reactant, with CO₂ + H₂O as products? → {{combustion}}. Only {{one product}}? → {{synthesis}}. Only {{one reactant}}? → {{decomposition}}. A lone element on each side? → {{single replacement}}. Two compounds trading partners? → {{double replacement}}.</p>
   <table class="t mini"><tr><th>Equation</th><th>Type</th></tr><tr><td>Cl₂ + 2NaBr → 2NaCl + Br₂</td><td>{{single replacement|single}}</td></tr><tr><td>BaCl₂ + Na₂SO₄ → BaSO₄ + 2NaCl</td><td>{{double replacement|double}}</td></tr></table>` },
  { where: T(8), cue: 'How do I spot the mistake?', cueSmall: 'Spot the mistake', notes: `
-  <p class="ex"><b>Example:</b> "2KClO₃ → 2KCl + 3O₂ is synthesis." Fix: it is {{decomposition}}. <span class="yti"><b>Your turn:</b></span> "Fe + CuSO₄ → FeCu + SO₄." Fix: FeSO₄ + {{Cu}}.</p>` }
+  <div class="side"><div><p>When you check a classification, count the {{reactants|reactant}} and {{products|product}}, look for {{O₂|o2}} with CO₂ + H₂O, and look for {{lone elements}}. When you check predicted products, make sure each {{metal}} ends up paired with a {{nonmetal}} part.</p>
+  <p class="ex"><b>Example:</b> "2KClO₃ → 2KCl + 3O₂ is synthesis." Fix: it is {{decomposition}}. <span class="yti"><b>Your turn:</b></span> "Fe + CuSO₄ → FeCu + SO₄." Fix: FeSO₄ + {{Cu}}.</p></div><div class="npic"><svg class='npicsvg' viewBox='0 0 330 220' role='img' aria-label='Diagram for this question'><circle cx='64.5' cy='74.0' r='6' fill='#8b5cf6' stroke='#0f172a' stroke-width='1.2'/><circle cx='56.20820393249937' cy='85.41267819554184' r='6' fill='#22c55e' stroke='#0f172a' stroke-width='1.2'/><circle cx='42.791796067500634' cy='81.05342302750968' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='42.79179606750063' cy='66.94657697249032' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='56.208203932499366' cy='62.587321804458156' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='64.5' cy='116.0' r='6' fill='#8b5cf6' stroke='#0f172a' stroke-width='1.2'/><circle cx='56.20820393249937' cy='127.41267819554184' r='6' fill='#22c55e' stroke='#0f172a' stroke-width='1.2'/><circle cx='42.791796067500634' cy='123.05342302750968' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='42.79179606750063' cy='108.94657697249032' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='56.208203932499366' cy='104.58732180445816' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><text x='52' y='156' font-size='13' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">2KClO₃</text><defs><marker id='bm1' viewBox='0 0 10 10' refX='8' refY='5' markerWidth='6' markerHeight='6' orient='auto'><path d='M0 0L10 5L0 10z' fill='#b45309'/></marker></defs><line x1='113.5' y1='100' x2='141.5' y2='100' stroke='#b45309' stroke-width='2.4' marker-end='url(#bm1)'/><circle cx='208.2' cy='80.3' r='6' fill='#8b5cf6' stroke='#0f172a' stroke-width='1.2'/><circle cx='196.8' cy='80.3' r='6' fill='#22c55e' stroke='#0f172a' stroke-width='1.2'/><circle cx='208.2' cy='109.7' r='6' fill='#8b5cf6' stroke='#0f172a' stroke-width='1.2'/><circle cx='196.8' cy='109.7' r='6' fill='#22c55e' stroke='#0f172a' stroke-width='1.2'/><text x='202' y='143' font-size='13' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">2KCl</text><circle cx='283.2' cy='65.6' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='271.8' cy='65.6' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='283.2' cy='95.0' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='271.8' cy='95.0' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='283.2' cy='124.4' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><circle cx='271.8' cy='124.4' r='6' fill='#ef4444' stroke='#0f172a' stroke-width='1.2'/><text x='278' y='158' font-size='13' fill='#16213a' text-anchor='middle' font-family='Lexend, sans-serif' font-weight="700">3O₂</text></svg></div></div>` }
 ];
 
 let blankId = 0; const BLANKS = [];
@@ -326,13 +331,13 @@ function blanksIn(html, sec) {
 }
 let secN = 0;
 /* word bank: this section's answers, each once, in a mixed-up order */
-function wordBank(n) {
+function wordBank(n) { return '';
   const seen = new Set(), words = [];
   BLANKS.filter(b => b.sec === n).forEach(b => { const k = b.ans.toLowerCase(); if (!seen.has(k)) { seen.add(k); words.push(b.ans); } });
   const h = w => [...w].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7);
   words.sort((x, y) => h(x) - h(y));
   const rep = BLANKS.filter(b => b.sec === n).length > words.length;
-  return words.length ? `<div class="wb"><b>Word bank:</b> ${words.map(w => `<span>${w}</span>`).join('')}${rep ? '<i>(some words are used more than once)</i>' : ''}</div>` : '';
+  return words.length ? `` : '';
 }
 function build(el, rows) {
   $('#' + el).innerHTML = rows.map(r => r.head ? `<div class="cue colhead">Questions / Cues</div><div class="notes colhead">Notes</div>`

@@ -118,6 +118,18 @@ table.nb{border-collapse:collapse; width:100%; font-size:14px} table.nb th,table
 .prob + p,.prob + .phenbox,.prob + .figwrap{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
 .figwrap svg{background:#f8fafc}
 .zone sup{align-self:flex-start;font-size:.7em;line-height:1;margin-top:3px}
+.pssteps{background:rgba(124,200,255,.08);border:1px solid var(--line2);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:15px}
+.psgrid{display:grid;grid-template-columns:92px 96px 96px;grid-template-rows:64px 96px 96px;gap:0;margin:10px 0 4px;align-items:center;justify-items:center}
+.pscorner{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--muted);align-self:end;justify-self:start;padding:0 0 6px 2px}
+.pshead{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:10px;transition:background .15s}
+.pshead.hl{background:rgba(255,211,92,.28);box-shadow:inset 0 0 0 2px #ffd35c}
+.pshead input.psin{width:60px;text-align:center;font-size:22px;font-weight:700;padding:4px}
+.pscell{width:96px;height:96px;border:2.5px solid var(--line2);display:flex;align-items:center;justify-content:center;margin:-1.25px 0 0 -1.25px}
+.pscell input.psin{width:76px;text-align:center;font-size:22px;font-weight:700;padding:6px 2px}
+.psgrid .keytxt{position:absolute;margin-top:56px}
+.psguide{min-height:20px;margin:2px 0 6px}
+@media (max-width:420px){.psgrid{grid-template-columns:70px 82px 82px;grid-template-rows:56px 82px 82px}.pscell{width:82px;height:82px}.pscell input.psin{width:64px;font-size:19px}}
+.wpfb{margin:8px 0 2px;padding:8px 12px;border-left:4px solid #3b82f6;border-radius:8px;background:rgba(59,130,246,.08);font-size:14px}.wpfb .wpmodel{margin-bottom:6px;user-select:none;-webkit-user-select:none}.wpneed span{display:inline-block;margin:3px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid currentColor}.wpneed span.got{color:#16a34a}.wpneed span.miss{color:#dc2626}.wpnote{margin:6px 0 0;font-size:13px;opacity:.8}
 </style>
 </head>
 <body>
@@ -412,20 +424,24 @@ function typedProblem(parent, o){
 }
 
 /* ---------- written answer, scored by key ideas (two tries, like every problem) ---------- */
+function wpFeedback(box,o,ta,P){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
+  if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
+  const t=(ta.value||'').toLowerCase(), cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model;
+  el.hidden=false; el.innerHTML=(cer?`<div class="wpmodel" oncopy="return false" oncontextmenu="return false"><b>Model answer:</b> ${o.model}</div>`:'')+'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div><p class="wpnote">Add what is missing, then check again.</p>'; }
 function writtenProblem(parent, o){
   const P=st(o.id); if(P.val==null) P.val='';
   const box=probShell(parent,o.part,o.num,o.q,o.pts);
   const ta=h('textarea',{class:'wtext',rows:'5','aria-label':'Your answer','data-key':o.model}); ta.value=P.val; box.appendChild(ta);
   box.appendChild(h('div',{class:'wkey'},'<b>Key:</b> '+o.model));
-  if(o.bank){ const wb=h('div',{class:'wbank2'}); wb.innerHTML='<b>Word bank</b> <span class="small muted">(tap a word to add it)</span><br>'+o.bank.map(w=>`<button type="button" class="wchip">${w}</button>`).join('');
+  if(false&&o.bank){ const wb=h('div',{class:'wbank2'}); wb.innerHTML='<b>Word bank</b> <span class="small muted">(tap a word to add it)</span><br>'+o.bank.map(w=>`<button type="button" class="wchip">${w}</button>`).join('');
     box.appendChild(wb);
     wb.querySelectorAll('.wchip').forEach(c=>c.addEventListener('click',()=>{ if(ta.disabled) return; const w=c.textContent; const a=ta.selectionStart??ta.value.length, b=ta.selectionEnd??ta.value.length;
       const before=ta.value.slice(0,a), after=ta.value.slice(b); const pre=(before&&!/\s$/.test(before))?' ':''; const ins=pre+w+' ';
       ta.value=before+ins+after; ta.focus(); const p=a+ins.length; ta.setSelectionRange(p,p); ta.dispatchEvent(new Event('input',{bubbles:true})); })); }
   ta.addEventListener('input',()=>{ P.val=ta.value; save(); });
   const ui=actions(box,o);
-  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const n=Math.min(o.pts,hits); return Array.from({length:o.pts},(_,i)=>i<n); };
-  function paint(){ ta.disabled=!!P.checked; ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); }
+  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const G=o.groups.length||1; const n=hits===0?0:Math.min(o.pts, hits*2>=G?o.pts:Math.max(hits,Math.ceil(o.pts*hits/G))); return Array.from({length:o.pts},(_,i)=>i<n); };
+  function paint(){ ta.disabled=!!P.checked; ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P); }
   ui.cb.addEventListener('click',()=>{ if(P.checked) return;
     if(ta.value.trim().split(/\s+/).length<5){ ui.fb.hidden=false; ui.fb.className='fb no'; ui.fb.innerHTML='Write a full answer (at least one complete sentence) before you check.'; return; }
     gradeTry(P,grade(),o.pts); save(); cloudSave(true); paint(); refresh(); });
@@ -433,12 +449,56 @@ function writtenProblem(parent, o){
   PROBS.push({id:o.id, part:o.part, max:o.pts, score:()=>P.checked?P.first:0, checked:()=>!!P.checked});
 }
 /* ============================== WORKSHEET CONTENT ============================== */
+/* ---------- typed Punnett square: type each parent's alleles, then every box (capitals matter) ---------- */
+function psNorm(v){ return String(v||'').replace(/[\s\^]/g,''); }
+function psShow(g,mode){ g=String(g||''); if(mode==='x') return g.replace(/X([A-Za-z])/g,'X<sup>$1</sup>'); return g; }
+function punnettProblem(parent, o){
+  const P=st(o.id); P.val=P.val||{};
+  const box=probShell(parent,o.part,o.num,o.q,8);
+  const mode=o.mode||'plain', wid=mode==='x'?4:2, cwid=mode==='x'?6:2;
+  const tip=mode==='x'?'Type X-linked alleles as <b>X</b> plus the letter, like <b>XB</b> or <b>Xb</b> (no need to make it small). Type <b>Y</b> for the Y chromosome.'
+    :mode==='abo'?'Use the letters <b>A</b>, <b>B</b>, and <b>O</b>. Write them in the order A, B, O (type <b>AO</b>, not OA).'
+    :'Capitals matter: a <b>capital</b> letter is the dominant allele and a <b>lowercase</b> letter is the recessive allele. Write the capital letter first (type <b>Tt</b>, not tT).';
+  const steps=h('div',{class:'pssteps'}); steps.innerHTML=`<b>Step 1:</b> Split each parent. Type ${o.p1?'<b>'+psShow(o.p1,mode)+'</b>\'s':'the top parent\'s'} two alleles in the top boxes and ${o.p2?'<b>'+psShow(o.p2,mode)+'</b>\'s':'the side parent\'s'} two alleles in the side boxes (one allele per box).<br><b>Step 2:</b> Fill each box with the allele at the top of its column <b>plus</b> the allele at the side of its row.<div class="small muted" style="margin-top:4px">${tip}</div>`;
+  box.appendChild(steps);
+  const keys=[o.top[0],o.top[1],o.side[0],o.side[1],o.cells[0],o.cells[1],o.cells[2],o.cells[3]];
+  const g=h('div',{class:'psgrid'}); box.appendChild(g);
+  const mk=(i,cls,lab,w)=>`<div class="${cls}"><input class="blank psin" data-i="${i}" maxlength="${w}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="${lab}" data-key="${keys[i]}"><span class="keytxt">${keys[i]}</span></div>`;
+  g.innerHTML=`<div class="pscorner">${o.p1?'<span>top: '+psShow(o.p1,mode)+'</span>':''}${o.p2?'<span>side: '+psShow(o.p2,mode)+'</span>':''}</div>`+mk(0,'pshead top c0','top allele 1',wid)+mk(1,'pshead top c1','top allele 2',wid)
+    +mk(2,'pshead side r0','side allele 1',wid)+mk(4,'pscell c0 r0','box top left',cwid)+mk(5,'pscell c1 r0','box top right',cwid)
+    +mk(3,'pshead side r1','side allele 2',wid)+mk(6,'pscell c0 r1','box bottom left',cwid)+mk(7,'pscell c1 r1','box bottom right',cwid);
+  const inputs=$$('input.psin',g).sort((a,b)=>a.dataset.i-b.dataset.i);
+  const guide=h('div',{class:'psguide small muted','aria-live':'polite'},'Click a box to see which two alleles go into it.'); box.appendChild(guide);
+  inputs.forEach((inp,i)=>{ inp.value=P.val[i]||''; inp.addEventListener('input',()=>{ P.val[i]=inp.value; save(); });
+    if(i>=4){ const c=(i-4)%2, r=(i-4)>>1;
+      inp.addEventListener('focus',()=>{ $$('.pshead',g).forEach(e=>e.classList.remove('hl')); $('.pshead.top.c'+c,g).classList.add('hl'); $('.pshead.side.r'+r,g).classList.add('hl');
+        const t=inputs[c].value.trim()||'?', s=inputs[2+r].value.trim()||'?'; guide.innerHTML=`This box gets <b>${esc(t)}</b> from the top of its column <b>+</b> <b>${esc(s)}</b> from the side of its row.`; });
+      inp.addEventListener('blur',()=>{ $$('.pshead',g).forEach(e=>e.classList.remove('hl')); }); } });
+  const ui=actions(box,o);
+  const tipBox=h('div',{class:'hintbox',hidden:true}); box.insertBefore(tipBox,ui.fb);
+  function paint(){ inputs.forEach(inp=>{ inp.classList.remove('ok','no'); if(P.checked&&P.right) inp.classList.add('ok'); inp.disabled=!!P.checked; });
+    ui.cb.disabled=!!P.checked; showTry(ui,P,8,o.done); if(P.checked) tipBox.hidden=true; }
+  ui.cb.addEventListener('click',()=>{
+    if(inputs.some(inp=>!inp.value.trim())){ ui.fb.hidden=false; ui.fb.className='fb no'; ui.fb.innerHTML='Fill in all 8 spaces (2 on top, 2 on the side, and all 4 boxes) before you check.'; return; }
+    if(P.checked) return;
+    const vals=inputs.map(inp=>psNorm(inp.value)), res=vals.map((v,i)=>v===psNorm(keys[i]));
+    let t='';
+    const bad=vals.map((v,i)=>!res[i]?i:-1).filter(i=>i>=0);
+    if(bad.some(i=>vals[i].toLowerCase()===psNorm(keys[i]).toLowerCase())) t='Check your <b>capital</b> and <b>lowercase</b> letters.';
+    else if(bad.some(i=>vals[i].length>1&&vals[i].split('').sort().join('')===psNorm(keys[i]).split('').sort().join(''))) t=mode==='abo'?'Check the order: write A, then B, then O.':'Check the order: write the capital (dominant) letter first.';
+    else if(bad.some(i=>i<4)) t='Check the top and side: each parent\'s two alleles are split up, one per box.';
+    gradeTry(P,res,8); save(); cloudSave(true); paint(); refresh();
+    if(!P.checked&&t){ tipBox.hidden=false; tipBox.innerHTML='💡 '+t; } });
+  paint();
+  PROBS.push({id:o.id, part:o.part, max:8, score:()=>P.checked?P.first:0, checked:()=>!!P.checked});
+}
+
 function buildContent(sec){
   let n=0; const num=()=>++n;
   const say=(s,html)=>s.insertAdjacentHTML('beforeend',html);
-  const X=a=>`X<sup>${a}</sup>`, I=a=>a==='i'?'<i>i</i>':`I<sup>${a}</sup>`;
+  const X=a=>`X<sup>${a}</sup>`, I=a=>a==='i'?'O':a;
   const xs=a=>a==='Y'?'Y':`X<tspan baseline-shift="super" font-size="65%">${a}</tspan>`;
-  const is=a=>a==='i'?'<tspan font-style="italic">i</tspan>':`I<tspan baseline-shift="super" font-size="65%">${a}</tspan>`;
+  const is=a=>a==='i'?'O':a;
   // empty Punnett square drawn in SVG; the four boxes are drop zones
   const square=(top,side,f,label)=>{ let s=`<svg viewBox="0 0 600 400" role="img" aria-label="${label}"><rect width="600" height="400" rx="18" fill="#f8fafc"/>`;
     top.forEach((a,j)=>{ s+=`<text x="${250+j*180}" y="62" text-anchor="middle" font-size="34" font-weight="700" fill="#16213a">${f(a)}</text>`; });
@@ -450,11 +510,8 @@ function buildContent(sec){
   /* ---------------- 1. Hemophilia crosses ---------------- */
   say(sec[0],`<div class="phenbox"><b>Today:</b> more practice with sex-linked traits and blood type. <b>Hemophilia</b> is an X-linked recessive disorder: the blood doesn't clot normally. ${X('H')} = normal clotting (dominant), ${X('h')} = hemophilia (recessive).</div>
     <p><b>Cross 1:</b> a carrier mother (${X('H')}${X('h')}) and a father with normal clotting (${X('H')}Y). The mother's alleles go across the top; the father's go down the side.</p>`);
-  dragProblem(sec[0],{id:'d1', part:'P1', num:num(), q:'Fill in the Punnett square. Drag a genotype into each box.', vb:[600,400],
-    svg:square(['H','h'],['H','Y'],xs,'Empty Punnett square. Top: X big H, X little h. Side: X big H, Y.'),
-    zones:zonesAt([`${X('H')}${X('H')}`,`${X('H')}${X('h')}`,`${X('H')}Y`,`${X('h')}Y`]),
-    chips:[`${X('H')}${X('H')}`,`${X('H')}${X('h')}`,`${X('H')}Y`,`${X('h')}Y`,`${X('h')}${X('h')}`],
-    hint:'Each box gets the top allele plus the side allele. One genotype is not used.', done:`Daughters: ${X('H')}${X('H')}, ${X('H')}${X('h')}. Sons: ${X('H')}Y, ${X('h')}Y.`});
+  punnettProblem(sec[0],{id:'d1t', part:'P1', num:num(), mode:'x', q:'Cross 1: a carrier mother (<b>XHXh</b>) across the top and a normal father (<b>XHY</b>) down the side. Build the Punnett square.', p1:'XHXh', p2:'XHY', top:['XH','Xh'], side:['XH','Y'], cells:['XHXH','XHXh','XHY','XhY'],
+    hint:'Top: XH and Xh. Side: XH and Y. A box with Y is a son: write the X first, then Y.', done:'Daughters: XHXH, XHXh. Sons: XHY, XhY.'});
   typedProblem(sec[0],{id:'d2', part:'P1', num:num(), q:'Use your square from Cross 1. Type a number.',
     blanks:[{before:'Percent of <b>sons</b> with hemophilia:',after:'%',num:[50,50],show:'50'},{before:'Percent of <b>daughters</b> with hemophilia:',after:'%',num:[0,0],show:'0'},{before:'Percent of <b>daughters</b> who are carriers:',after:'%',num:[50,50],show:'50'}],
     hint:'Sons are the two Y boxes. Daughters are the two XX boxes.'});
@@ -478,11 +535,8 @@ function buildContent(sec){
     hint:'Sons have one X (from mom). Affected daughters need two recessive X\'s.', done:'Affected sons: from mom. Affected daughters: one from each parent.'});
   /* ---------------- 3. Blood type crosses ---------------- */
   say(sec[2],`<p>Blood type: ${I('A')} and ${I('B')} are <b>codominant</b>; ${I('i')} is recessive. <b>Cross 3:</b> a type AB parent (${I('A')}${I('B')}) across the top and a type B parent (${I('B')}${I('i')}) down the side.</p>`);
-  dragProblem(sec[2],{id:'d7', part:'P3', num:num(), q:'Fill in the Punnett square. Drag a genotype into each box.', vb:[600,400],
-    svg:square(['A','B'],['B','i'],is,'Empty Punnett square. Top: I A, I B. Side: I B, i.'),
-    zones:zonesAt([`${I('A')}${I('B')}`,`${I('B')}${I('B')}`,`${I('A')}${I('i')}`,`${I('B')}${I('i')}`]),
-    chips:[`${I('A')}${I('B')}`,`${I('B')}${I('B')}`,`${I('A')}${I('i')}`,`${I('B')}${I('i')}`,`${I('i')}${I('i')}`],
-    hint:'Each box gets one allele from the top and one from the side. One genotype is not used.', done:'AB, BB (type B), Ai (type A), Bi (type B).'});
+  punnettProblem(sec[2],{id:'d7t', part:'P3', num:num(), mode:'abo', q:'Cross 3: a type AB parent (<b>AB</b>) across the top and a type B parent (<b>BO</b>) down the side. Build the Punnett square.', p1:'AB', p2:'BO', top:['A','B'], side:['B','O'], cells:['AB','BB','AO','BO'],
+    hint:'Each box gets one letter from the top and one from the side. Write them in A, B, O order.', done:'AB, BB, AO, BO: types AB, B, A, and B.'});
   typedProblem(sec[2],{id:'d8', part:'P3', num:num(), q:'Use your square from Cross 3. Type a number.',
     blanks:[{before:'Percent type A:',after:'%',num:[25,25],show:'25'},{before:'Percent type B:',after:'%',num:[50,50],show:'50'},{before:'Percent type AB:',after:'%',num:[25,25],show:'25'},{before:'Percent type O:',after:'%',num:[0,0],show:'0'}],
     hint:`Name each box: ${I('A')}${I('B')} = AB, ${I('B')}${I('B')} and ${I('B')}${I('i')} = B, ${I('A')}${I('i')} = A.`});
@@ -680,7 +734,7 @@ renderStart();
     (F.questions||[]).forEach(function(q,i){
       h+='<div class="q"><b>'+(i+1)+'. </b>'+(q.q||'')+' <i>('+(q.pts||'')+' pts)</i>';
       var L='ABCDEFGH';
-      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table><div>Word bank: '+(q.chips||[]).join(' · ')+'</div>'; }
+      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table>'; }
       else if(q.type==='two'){ [q.a,q.b].forEach(function(p){ h+='<div style="margin-top:6px">'+p.q+'</div>'+p.opts.map(function(o,j){return '<div class="opt">'+L[j]+'. '+o+'</div>';}).join(''); }); }
       else if(q.type==='sel'){ h+='<div><i>Select all that apply.</i></div>'+q.opts.map(function(o,j){return '<div class="opt">☐ '+o+'</div>';}).join(''); }
       else if(q.type==='sort'){ h+='<div>Sort into: '+q.bins.map(function(b){return '<b>'+b.label+'</b>';}).join(' / ')+'</div>'+q.items.map(function(it){return '<div class="opt">'+it.t+' → <span class="box"></span></div>';}).join(''); }

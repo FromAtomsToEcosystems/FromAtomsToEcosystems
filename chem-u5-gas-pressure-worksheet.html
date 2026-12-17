@@ -832,10 +832,10 @@ const BARO = (mm, lab) => `<figure style="display:inline-block;margin:6px;text-a
 const BOX = (n, fast) => { let s = `<svg viewBox="0 0 150 110" width="150" height="110"><rect x="3" y="3" width="144" height="104" rx="8" fill="#0b1322" stroke="#5fe1ff" stroke-width="2"/>`; let r = 7; for (let k = 0; k < n; k++) { r = (r * 9301 + 49297) % 233280; const x = 15 + (r / 233280) * 120; r = (r * 9301 + 49297) % 233280; const y = 15 + (r / 233280) * 80; s += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="5" fill="#60a5fa"/><path d="M${x.toFixed(0)} ${y.toFixed(0)}h${fast ? 16 : 7}" stroke="#60a5fa" stroke-width="2"/>`; } return s + '</svg>'; };
 const P = [
   { id: 'p1', type: 'mc', title: 'Collisions', pts: 1, q: 'What causes gas pressure?', opts: ['Particles hitting the container walls', 'Particles sticking together', 'The weight of the container', 'Particles standing still'], a: 0, why: 'Each hit pushes on the wall.' },
-  { id: 'p2', type: 'drag', title: 'More or less pressure?', pts: 4, q: 'Drag each change to what it does to the pressure of a sealed gas.',
+  { id: 'p2', type: 'drag', title: 'More or less pressure?', pts: 6, q: 'Drag each change to what it does to the pressure of a sealed gas.',
     bins: [['up', 'Pressure increases'], ['down', 'Pressure decreases']],
-    tokens: [['a', 'Add more gas', 'up'], ['b', 'Cool the gas', 'down'], ['c', 'Heat the gas', 'up'], ['d', 'Let some gas escape', 'down']],
-    why: 'More or faster particles → more pressure.' },
+    tokens: [['a', 'Add more gas', 'up'], ['b', 'Cool the gas', 'down'], ['c', 'Heat the gas', 'up'], ['d', 'Let some gas escape', 'down'], ['e', 'Squeeze it into a smaller space', 'up'], ['f', 'Let it spread into a bigger space', 'down']],
+    why: 'More particles, faster particles, or less space → more pressure.' },
   { id: 'p3', type: 'mc', title: 'Which box?', pts: 1, vis: () => `<div style="display:flex;gap:10px;justify-content:center">${BOX(6, false)}${BOX(12, true)}</div><p class="small" style="text-align:center">Left: 6 slow particles · Right: 12 fast particles</p>`, q: 'Which box has the higher pressure?', opts: ['The left box', 'The right box', 'They are equal', 'You can\'t tell'], a: 1, why: 'More particles moving faster → more and harder collisions.' },
   { id: 'p4', type: 'mc', title: 'Barometers', pts: 1, vis: () => `${BARO(760, 'A')}${BARO(630, 'B')}${BARO(253, 'C')}`, q: 'Which barometer is highest above sea level?', opts: ['A', 'B', 'C', 'They are all the same'], a: 2, why: 'The shortest column means the lowest air pressure.' },
   { id: 'p5', type: 'drag', title: 'Equal to 1 atm?', pts: 6, q: 'Drag each value: is it equal to 1 atm?',
@@ -855,6 +855,15 @@ const P = [
     opts: [['1 torr = 1 mmHg', true], ['Air pressure is lower on mountains', true], ['Heating a sealed gas raises its pressure', true], ['1 atm = 760 kPa', false], ['Gas pressure comes from particles that don\'t move', false]], why: 'Check each unit and idea.' },
   { id: 'p16', type: 'mc', title: 'Spot the mistake', pts: 1, q: 'A student writes 2.00 atm × 1 atm / 760 mmHg = 0.00263 mmHg. What is wrong?', opts: ['Nothing is wrong', 'The factor is upside down; use 760 mmHg / 1 atm → 1,520 mmHg', 'They should use 101.3', 'They should add 760'], a: 1, why: 'atm must cancel.' },
   { id: 'p17', type: 'mc', title: 'Spot the mistake', pts: 1, q: 'A student says 100 kPa is more than 700 mmHg because 700 is bigger than 100. What is wrong?', opts: ['Nothing is wrong', 'You must convert to the same unit: 100 kPa = 750 mmHg, so it is MORE', 'kPa can\'t be compared', '700 mmHg is more'], a: 1, why: 'Compare in one unit.' },
+  { id: 'p19', type: 'mc', title: 'Squeeze it', pts: 1, q: 'A sealed syringe of air is pushed in so the gas has <b>half</b> the volume. The temperature stays the same. What happens to the pressure?', opts: ['It increases', 'It decreases', 'It stays the same', 'It drops to zero'], a: 0, why: 'Less space → particles hit the walls more often → more pressure (Boyle’s law).' },
+  { id: 'p20', type: 'mc', title: 'Why squeezing works', pts: 1, q: 'Why does squeezing a gas into a smaller volume raise its pressure?', opts: ['The particles hit the walls more often', 'The particles get bigger', 'The particles stick together', 'The particles stop moving'], a: 0, why: 'Same particles, same speed, less space → more frequent hits.' },
+  { id: 'p21', type: 'drag', title: 'Up or down?', pts: 6, q: 'Drag each change to what happens. Read what stays the same!',
+    bins: [['up', 'Goes up'], ['down', 'Goes down']],
+    tokens: [['a', 'Heat a sealed metal can (volume stays the same). Its pressure…', 'up'], ['b', 'Cool a sealed metal can (volume stays the same). Its pressure…', 'down'], ['c', 'Warm a balloon (pressure stays the same). Its volume…', 'up'], ['d', 'Put a balloon in the freezer (pressure stays the same). Its volume…', 'down'], ['e', 'Push a syringe in (temperature stays the same). The pressure…', 'up'], ['f', 'Pull a syringe out (temperature stays the same). The pressure…', 'down']],
+    why: 'Temperature and pressure go the same way; temperature and volume go the same way; volume and pressure go opposite ways.' },
+  { id: 'p22', type: 'mc', title: 'Cold basketball', pts: 1, q: 'A basketball is pumped up indoors and left outside on a cold night. In the morning it feels softer. Why?', opts: ['The cold air slowed the particles inside, so they hit the inside of the ball less hard and less often', 'Air particles leaked in from outside', 'The cold made the particles bigger', 'The ball got heavier'], a: 0, why: 'Lower temperature → slower particles → less pressure (Gay-Lussac’s law).' },
+  { id: 'p23', type: 'mc', title: 'Hot balloon', pts: 1, q: 'A balloon is moved from an air-conditioned room into a hot car. The pressure around it stays about the same. What happens to the balloon?', opts: ['It gets bigger', 'It gets smaller', 'It stays the same size', 'It loses particles'], a: 0, why: 'Higher temperature at the same pressure → larger volume (Charles’s law).' },
+  { id: 'p24', type: 'mc', title: 'Which law?', pts: 1, q: 'Which pair always goes in <b>opposite</b> directions (when temperature stays the same)?', opts: ['Volume and pressure', 'Temperature and pressure', 'Temperature and volume', 'Number of particles and pressure'], a: 0, why: 'Boyle’s law: smaller volume → more pressure.' },
   { id: 'p18', type: 'write', title: 'Explain it', pts: 3, vis: () => `${BARO(760, 'Airport (1 atm)')}${BARO(570, 'Cabin (0.75 atm)')}`,
     q: 'Explain why a sealed bag of chips puffs up on an airplane. Use the words particles, pressure, collisions, and atm.',
     groups: [['The cabin pressure (0.75 atm) is lower than the 1 atm inside', [/0\.75|lower|less|570/i, /atm|pressure/i]], ['Particles inside keep colliding with the bag', [/particle/i, /collision|collid|hit/i]], ['Fewer outside collisions, so the bag pushes outward', [/outside|out|expand|puff|outward/i]]],
@@ -887,7 +896,7 @@ function grade(i) {
   if (p.type === 'ms') { const sel = a.sel || []; const good = p.opts.filter((o, k) => o[1] && sel.includes(k)).length, bad = p.opts.filter((o, k) => !o[1] && sel.includes(k)).length; return Math.max(0, good - bad); }
   if (p.type === 'drag') return p.tokens.filter(t => (a.place || {})[t[0]] === t[2]).length;
   if (p.type === 'fill') return p.blanks.filter((b, k) => b[2] === 'arr' ? normArr((a.v || {})[k]) === b[1] : fillMatch((a.v || {})[k], b[1], p.tol)).length;
-  if (p.type === 'write') return p.groups.filter(([, res]) => res.every(re => re.test(a.text || ''))).length;
+  if (p.type === 'write') { const h = p.groups.filter(([, res]) => res.some(re => re.test(a.text || ''))).length, G = p.groups.length || 1; return h === 0 ? 0 : (h * 2 >= G ? p.pts : Math.min(p.pts, Math.max(h, Math.ceil(p.pts * h / G)))); }
   if (p.type === 'build') return buildReport(p, a).filter(x => x[0] === 'y').length;
   return 0;
 }
@@ -979,7 +988,7 @@ function problemHTML(i) {
     ${!lock && it.checked ? '<p class="small muted">Fix the red boxes and check again. Your score counts your first check.</p>' : ''}`;
   if (p.type === 'write') { const t = KEYMODE ? p.model : (a.text || '');
     body = `<textarea id="wtext" class="wbox" ${lock ? 'disabled' : ''} placeholder="Write 2 to 4 sentences.">${esc(t)}</textarea>
-      <div class="bank" id="wbank">${bankChips(p, t)}</div>
+      
       ${chk ? `<div class="model"><b>Model answer:</b> ${p.model}</div><ul class="report">${p.groups.map(([lab, res]) => { const ok = res.every(re => re.test(t)); return `<li class="${ok ? 'y' : 'x'}"><span class="ic">${ok ? '✓' : '✗'}</span><span>${lab}</span></li>`; }).join('')}</ul>` : ''}`; }
   if (p.type === 'build') body = `<div class="builder"><div class="b-fig"><svg id="bsvg"></svg><p class="b-note" id="bcount"></p>${gainLegend}</div><div>
       <fieldset><legend>Nucleus</legend><div class="nuc-in"><label>Protons<input type="number" id="bp" min="0" max="40" inputmode="numeric"></label><label>Neutrons<input type="number" id="bn" min="0" max="40" inputmode="numeric"></label></div></fieldset>
@@ -1023,7 +1032,7 @@ function wireWork() {
     $$('.dbin, .dpool').forEach(b => { b.addEventListener('click', () => { if (W.sel) put(W.sel, b.dataset.b); }); b.addEventListener('dragover', ev => ev.preventDefault()); b.addEventListener('drop', ev => { ev.preventDefault(); put(ev.dataTransfer.getData('text/plain'), b.dataset.b); }); });
   }
   if (p.type === 'fill') $$('.fills input').forEach(inp => inp.addEventListener('input', () => { a.v = a.v || {}; a.v[inp.dataset.k] = inp.value; inp.classList.remove('right', 'wrong'); wsave(); }));
-  if (p.type === 'write') $('#wtext').addEventListener('input', ev => { a.text = ev.target.value; $('#wbank').innerHTML = bankChips(p, a.text); wsave(); });
+  if (p.type === 'write') $('#wtext').addEventListener('input', ev => { a.text = ev.target.value; wsave(); });
   if (p.type === 'write') $('#wtext').addEventListener('paste', ev => ev.preventDefault());
   if (p.type === 'build') mountBuilder(i);
 }

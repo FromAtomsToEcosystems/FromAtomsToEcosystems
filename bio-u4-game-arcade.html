@@ -354,6 +354,7 @@ details.ga-cards summary{cursor:pointer; font-weight:700; color:var(--sky)}
 }
 @media (prefers-reduced-motion:reduce){ .ga-game *,.ga-class *{animation:none!important; transition:none!important} }
 @media print{ .ga-stage,.ga-foot,.ga-how,.ga-best,.ga-replay{display:none!important} .ga-game{break-inside:avoid; background:#fff!important} .ga-cardgrid{grid-template-columns:repeat(3,1fr)} .ga-pcard{border-color:#000} .ga-intro .ga-gamelist{display:none} }
+.wpfb{margin:8px 0 2px;padding:8px 12px;border-left:4px solid #3b82f6;border-radius:8px;background:rgba(59,130,246,.08);font-size:14px}.wpfb .wpmodel{margin-bottom:6px;user-select:none;-webkit-user-select:none}.wpneed span{display:inline-block;margin:3px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid currentColor}.wpneed span.got{color:#16a34a}.wpneed span.miss{color:#dc2626}.wpnote{margin:6px 0 0;font-size:13px;opacity:.8}
 </style>
 </head>
 <body>
@@ -998,7 +999,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .xl-gen{font-size:13.5px; color:var(--muted)}
 @media (max-width:700px){ .sd-btn{padding:4px 6px; font-size:12px} .sd-btn svg{height:54px} .sd-pick{gap:5px} .tc-dog svg{height:44px} }
 </style>`);
-const XG=a=>`X<sup>${a}</sup>`, IG=a=>a==='i'?'<i>i</i>':`I<sup>${a}</sup>`;
+const XG=a=>`X<sup>${a}</sup>`, IG=a=>a==='i'?'O':a;
 const xgt=g=>g.replace(/X([A-Za-z])/g,(m,a)=>XG(a));                // 'XHXh' -> X<sup>H</sup>X<sup>h</sup>
 const igt=g=>g.replace(/I([AB])/g,(m,a)=>IG(a)).replace(/(^|[^>])i/g,(m,p)=>p+IG('i'));
 const pics=(...a)=>`<span class="u4pics">${a.join('')}</span>`;
@@ -1388,15 +1389,15 @@ const S5={label:'Sex-linked',title:'Sex-linked traits',min:22,
     cardsNote:'Expected: Family 1 has half of sons color blind and no color-blind daughters. Family 2 has no color-blind children, but every daughter is a carrier. Family 3 has half of sons and half of daughters color blind.'}};
 
 /* ============================== SECTION 6: BLOOD TYPE AND CODOMINANCE ============================== */
-const BT_GENO={A:['IAIA','IAi'],B:['IBIB','IBi'],AB:['IAIB'],O:['ii']};
-const ALL_G=['IAIA','IAi','IBIB','IBi','IAIB','ii'];
-const btOf=g=>g==='ii'?'O':g==='IAIB'?'AB':g.includes('IA')?'A':'B';
+const BT_GENO={A:['AA','AO'],B:['BB','BO'],AB:['AB'],O:['ii']};
+const ALL_G=['AA','AO','BB','BO','AB','ii'];
+const btOf=g=>g==='ii'?'O':g==='AB'?'AB':g.includes('IA')?'A':'B';
 function cellsFig(order){ const W=4*150+40, H=230; let s=`<rect width="${W}" height="${H}" rx="16" fill="#0f1a2e"/>`;
   order.forEach((t,i)=>{ const cx=20+75+i*150; s+=`<g transform="translate(${cx} 88)">${AF['cellIn'+t]}</g><text x="${cx}" y="26" text-anchor="middle" font-size="15" font-weight="700" fill="#e8eef8">Cell ${i+1}</text>`; });
   s+=`<g transform="translate(${W/2-130} 205)"><path d="M10,-6 L17,6 L3,6Z" fill="#45c8f0" stroke="#0d1626"/><text x="24" y="5" font-size="13" fill="#e8eef8">A marker</text><circle cx="150" cy="0" r="7" fill="#ffd35c" stroke="#0d1626"/><text x="162" y="5" font-size="13" fill="#e8eef8">B marker</text></g>`;
   return {svg:s,vb:[W,H]}; }
 function crimeRoom(){ const cs=ARC.pick(AF.CASES); const tray=cs.svg; const ord=ARC.shuf(['A','B','AB','O']); const cf=cellsFig(ord);
-  const cross=ARC.pick([{a:'IAi',b:'IBi',t:'O',n:1},{a:'IAIB',b:'ii',t:'AB',n:0},{a:'IAi',b:'IAi',t:'A',n:3},{a:'IAIB',b:'IAIB',t:'AB',n:2},{a:'IBIB',b:'ii',t:'B',n:4},{a:'IAIB',b:'IAi',t:'A',n:2}]);
+  const cross=ARC.pick([{a:'AO',b:'BO',t:'O',n:1},{a:'AB',b:'ii',t:'AB',n:0},{a:'AO',b:'AO',t:'A',n:3},{a:'AB',b:'AB',t:'AB',n:2},{a:'BB',b:'ii',t:'B',n:4},{a:'AB',b:'AO',t:'A',n:2}]);
   const gOpts=ALL_G.map(igt);
   return [
     {kind:'label',title:'The marker lock',q:'First, prove you can read markers. Label each red blood cell with its blood type.',svg:cf.svg,vb:cf.vb,aria:'Four red blood cells, each with a blank label. Some have triangle markers, some circle markers, some both, one none.',
@@ -1409,12 +1410,12 @@ function crimeRoom(){ const cs=ARC.pick(AF.CASES); const tray=cs.svg; const ord=
       opts:['Suspect 1','Suspect 2','Suspect 3'],ans:cs.match-1,fixed:true,code:'U',
       hint:'Find the row whose A test and B test look exactly like the crime scene row.',why:`Suspect ${cs.match} has type ${cs.crime} blood, the same as the crime scene. (A match does not prove guilt. It narrows the list.)`},
     {kind:'multi',title:'The genotype lock',q:`Suspect ${cs.match} has type <b>${cs.crime}</b> blood. Which genotypes could Suspect ${cs.match} have? Select all that work.`,opts:gOpts,ans:BT_GENO[cs.crime].map(g=>ALL_G.indexOf(g)),code:'E',
-      hint:'I<sup>A</sup> and I<sup>B</sup> are codominant. Both are dominant over <i>i</i>. Which genotypes give only the markers you found?',why:`Type ${cs.crime} = ${BT_GENO[cs.crime].map(igt).join(' or ')}.`},
+      hint:'A and B are codominant. Both are dominant over O. Which genotypes give only the markers you found?',why:`Type ${cs.crime} = ${BT_GENO[cs.crime].map(igt).join(' or ')}.`},
     {kind:'dial',title:'The Punnett dial',q:`The suspect's alibi: "My parents are ${igt(cross.a)} × ${igt(cross.b)}." Make the Punnett square on scratch paper. Out of 4 boxes, how many are <b>type ${cross.t}</b>? Set the dial.`,ans:String(cross.n),code:'S',
-      hint:'Put one parent\'s two alleles on top and the other\'s down the side. Then check each box: I<sup>A</sup>I<sup>B</sup> = AB, <i>ii</i> = O.',why:`${igt(cross.a)} × ${igt(cross.b)} gives ${cross.n} of 4 boxes with type ${cross.t}.`}]; }
+      hint:'Put one parent\'s two alleles on top and the other\'s down the side. Then check each box: AB = AB, OO = O.',why:`${igt(cross.a)} × ${igt(cross.b)} gives ${cross.n} of 4 boxes with type ${cross.t}.`}]; }
 const S6={label:'Blood type',title:'Blood type: multiple alleles and codominance',min:20,
   icon:'<path d="M12 3c3.5 4.5 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.5 6-11z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/>',
-  skill:'Read red blood cell markers, link genotypes to blood types (I<sup>A</sup>, I<sup>B</sup>, <i>i</i>), explain codominance, and use a blood typing test as evidence.',
+  skill:'Read red blood cell markers, link genotypes to blood types (A, B, O), explain codominance, and use a blood typing test as evidence.',
   games:[
    {type:'escapeRoom',id:'g6_crime',title:'Crime Scene: The Missing Trophy',min:9,door:'Crime lab door',
     directions:'Someone took the science fair trophy and left a drop of blood behind. Solve 5 locks to name the suspect.',
@@ -1425,29 +1426,29 @@ const S6={label:'Blood type',title:'Blood type: multiple alleles and codominance
     directions:'Flip two cards at a time. Match each red blood cell to its type, and each word to its meaning.',
     rules:['Triangle = A marker. Circle = B marker.','A perfect game is one move per pair.'],
     pairs:[
-     {a:AF.cellA,b:'Type A',why:'Only A markers: type A.'},{a:AF.cellB,b:'Type B',why:'Only B markers: type B.'},{a:AF.cellAB,b:'Type AB',why:'A and B markers: type AB (codominance).'},{a:AF.cellO,b:'Type O',why:'No markers: type O (<i>ii</i>).'},
-     {a:'Codominance',b:'Both alleles show fully in the phenotype',why:'In type AB blood, both markers show.'},{a:'Multiple alleles',b:'Three alleles in the population: I<sup>A</sup>, I<sup>B</sup>, <i>i</i>',why:'Each person still has only two.'},
-     {a:'Marker',b:'A molecule on a red blood cell\'s surface',why:'Type A cells have A markers. Type B cells have B markers.'},{a:'The <i>i</i> allele',b:'Makes no marker (recessive)',why:'Two <i>i</i> alleles = type O.'}]},
+     {a:AF.cellA,b:'Type A',why:'Only A markers: type A.'},{a:AF.cellB,b:'Type B',why:'Only B markers: type B.'},{a:AF.cellAB,b:'Type AB',why:'A and B markers: type AB (codominance).'},{a:AF.cellO,b:'Type O',why:'No markers: type O (OO).'},
+     {a:'Codominance',b:'Both alleles show fully in the phenotype',why:'In type AB blood, both markers show.'},{a:'Multiple alleles',b:'Three alleles in the population: A, B, O',why:'Each person still has only two.'},
+     {a:'Marker',b:'A molecule on a red blood cell\'s surface',why:'Type A cells have A markers. Type B cells have B markers.'},{a:'The O allele',b:'Makes no marker (recessive)',why:'Two O alleles = type O.'}]},
    {type:'sortRace',id:'g6_sort',title:'Blood Type Rush',min:5,fuse:10,
     directions:'Each card is a genotype, a cell, or a test result. Tap its blood type.',
     rules:['<b>Relaxed</b> has no clock. <b>Speed</b> gives each card 10 seconds.','A wrong bin shows a hint. Pick again.'],
     bins:[{k:'A',label:'Type A'},{k:'B',label:'Type B'},{k:'AB',label:'Type AB'},{k:'O',label:'Type O'}],n:12,
     items:[
-     ...ALL_G.map(g=>({t:igt(g),k:btOf(g),why:'I<sup>A</sup> and I<sup>B</sup> are codominant, and both hide <i>i</i>. Which markers does this genotype make?'})),
+     ...ALL_G.map(g=>({t:igt(g),k:btOf(g),why:'A and B are codominant, and both hide O. Which markers does this genotype make?'})),
      ...['A','B','AB','O'].map(t=>({t:'',pic:AF['cell'+t],k:t,name:'a red blood cell',why:'Triangles are A markers. Circles are B markers. No markers is its own type.'})),
      {t:'Only A markers',k:'A',why:'Which markers are on the cell?'},{t:'Only B markers',k:'B',why:'Which markers are on the cell?'},{t:'Both A and B markers',k:'AB',why:'Which markers are on the cell?'},{t:'No markers',k:'O',why:'Which markers are on the cell?'},
      {t:'A test clumps, B test does not',k:'A',why:'Clumping in a test means that marker is there.'},{t:'B test clumps, A test does not',k:'B',why:'Clumping in a test means that marker is there.'},{t:'Both tests clump',k:'AB',why:'Clumping in a test means that marker is there.'},{t:'Neither test clumps',k:'O',why:'Clumping in a test means that marker is there.'}]}],
   check:[{type:'bin',q:'Can these parents have a <b>type O</b> child? Sort each pair of parents.',
     bins:[{k:'y',label:'Yes, type O is possible'},{k:'n',label:'No, type O is not possible'}],
-    items:[{t:igt('IAi')+' × '+igt('IBi'),k:'y'},{t:igt('IAi')+' × '+igt('ii'),k:'y'},{t:igt('ii')+' × '+igt('ii'),k:'y'},{t:igt('IAIB')+' × '+igt('ii'),k:'n'},{t:igt('IAIA')+' × '+igt('IBi'),k:'n'},{t:igt('IAIB')+' × '+igt('IAi'),k:'n'}],
-    hint:'A type O child is <i>ii</i>. Can each parent give an <i>i</i>?'}],
+    items:[{t:igt('AO')+' × '+igt('BO'),k:'y'},{t:igt('AO')+' × '+igt('ii'),k:'y'},{t:igt('ii')+' × '+igt('ii'),k:'y'},{t:igt('AB')+' × '+igt('ii'),k:'n'},{t:igt('AA')+' × '+igt('BO'),k:'n'},{t:igt('AB')+' × '+igt('AO'),k:'n'}],
+    hint:'A type O child is OO. Can each parent give an O?'}],
   inClass:{time:'about 25 minutes, groups of 4',
     setup:'Run a paper crime lab. Print the evidence cards below. Each group gets one case.',
     steps:['Groups read the tray card and write the blood type for the crime scene and each suspect.','They pick the matching suspect, then list every genotype that suspect could have.','Alibi round: each group makes the Punnett square on the alibi card and decides if it could be true.','Class talk: does a blood type match prove someone is guilty? (No. Many people share each type. It narrows the list.)'],
     cards:[{head:'Evidence: test tray',wide:true,body:`<div style="max-width:300px;margin:0 auto">${AF.CASES[0].svg}</div>`},{head:'Marker key',body:AF.markerKey},
-      {head:'Alibi card 1',body:`"My parents are ${igt('IAi')} × ${igt('IBi')}, and I am type B." Possible?`},{head:'Alibi card 2',body:`"My parents are ${igt('IAIB')} × ${igt('ii')}, and I am type O." Possible?`},
+      {head:'Alibi card 1',body:`"My parents are ${igt('AO')} × ${igt('BO')}, and I am type B." Possible?`},{head:'Alibi card 2',body:`"My parents are ${igt('AB')} × ${igt('ii')}, and I am type O." Possible?`},
       {head:'Cell cards',wide:true,body:`<div class="u4row">${AF.cellA}${AF.cellB}${AF.cellAB}${AF.cellO}</div>`}],
-    cardsNote:'Answers: the tray shows crime scene type B; Suspect 1 type A, Suspect 2 type B (match), Suspect 3 type O. Alibi 1 is possible (I<sup>B</sup><i>i</i>). Alibi 2 is not possible: an I<sup>A</sup>I<sup>B</sup> parent has no <i>i</i> to give. Cells: A, B, AB, O.'}};
+    cardsNote:'Answers: the tray shows crime scene type B; Suspect 1 type A, Suspect 2 type B (match), Suspect 3 type O. Alibi 1 is possible (BO). Alibi 2 is not possible: an AB parent has no O to give. Cells: A, B, AB, O.'}};
 
 /* ============================== SECTION 7: MIXED REVIEW ============================== */
 const Q=(v,kind,q,o)=>Object.assign({v,kind,q},o);
@@ -1479,11 +1480,11 @@ const QUIZ=[
    Q(400,'number','CS × SS (wavy × straight hair). What percent of the children are expected to have wavy hair?',{num:50,unit:'%',why:'2 of 4 boxes are CS: 50%.'}),
    Q(500,'choose','Which one describes incomplete dominance?',{opts:['A heterozygote shows a blend of both parents','A heterozygote looks exactly like the dominant parent','One allele hides the other','Both alleles show fully, side by side'],ans:0,why:'Incomplete dominance = a blend, in between the two parents.'})]},
  {name:'Sex-linked + blood',items:[
-   Q(100,'choose','Which blood type has no A markers and no B markers?',{opts:['Type O','Type AB','Type A','Type B'],ans:0,why:'Type O (ii) makes no markers.'}),
+   Q(100,'choose','Which blood type has no A markers and no B markers?',{opts:['Type O','Type AB','Type A','Type B'],ans:0,why:'Type O (OO) makes no markers.'}),
    Q(200,'choose','Where is a sex-linked gene found?',{opts:['On the X chromosome','On the Y chromosome only','On chromosome 21','On every autosome'],ans:0,why:'In this unit, sex-linked genes are on the X.'}),
    Q(300,'choose','Type AB blood shows A markers and B markers. This is called...',{opts:['Codominance','Incomplete dominance','Complete dominance','Nondisjunction'],ans:0,why:'Both alleles show fully: codominance.'}),
    Q(400,'number',`${xgt('XBXb')} (carrier mom) × ${xgt('XBY')}. What percent of their <b>sons</b> are expected to be color blind?`,{num:50,unit:'%',why:'Sons get one of mom\'s two X chromosomes: half get X<sup>b</sup>.'}),
-   Q(500,'choose',`Mom is type A (${igt('IAi')}). Dad is type B (${igt('IBi')}). Which blood types could their children have?`,{opts:['A, B, AB, or O','Only AB','Only A or B','A or B, but not O'],ans:0,why:'The square has I<sup>A</sup>I<sup>B</sup>, I<sup>A</sup><i>i</i>, I<sup>B</sup><i>i</i>, and <i>ii</i>.'})]}];
+   Q(500,'choose',`Mom is type A (${igt('AO')}). Dad is type B (${igt('BO')}). Which blood types could their children have?`,{opts:['A, B, AB, or O','Only AB','Only A or B','A or B, but not O'],ans:0,why:'The square has AB, AO, BO, and OO.'})]}];
 function vaultRoom(){ const ped=ARC.pick(AF.PED), who=ARC.pick(ped.slots.filter(s=>s.ans!=='FF or Ff')); const pedFig=ARC.svgWrap(ped.vb,ped.svg,ped.aria.replace(' A blank box is under each person.',''));
   const kc=ARC.pick([{q:'A sperm cell is haploid. How many chromosomes does it have?',a:'23'},{q:'How many autosomes are in a typical body cell?',a:'44'},{q:'How many chromosomes does a person with Down syndrome have?',a:'47'},{q:'How many chromosomes does a person with Turner syndrome have?',a:'45'}]);
   const pc=ARC.pick([{c:'Pp × pp',q:'white (pp)',n:50},{c:'Pp × Pp',q:'white (pp)',n:25},{c:'PP × pp',q:'purple',n:100},{c:'Pp × Pp',q:'purple',n:75}]);
@@ -1499,7 +1500,7 @@ function vaultRoom(){ const ped=ARC.pick(AF.PED), who=ARC.pick(ped.slots.filter(
     {kind:'choose',title:'Blend lock',q:inc.q,opts:inc.opts,ans:0,code:'E',hint:'Make the Punnett square. With incomplete dominance, each genotype has its own color.',why:inc.why},
     {kind:'choose',title:'X chromosome lock',q:sx.q,opts:sx.opts,ans:0,code:'L',hint:'Daughters get one X from each parent. Sons get X from mom and Y from dad.',why:sx.why},
     {kind:'sort',title:'Blood bank lock',q:'Sort each genotype into its blood type.',bins:[{k:'A',label:'Type A'},{k:'B',label:'Type B'},{k:'AB',label:'Type AB'},{k:'O',label:'Type O'}],items:ARC.sample(ALL_G,5).map(g=>({t:igt(g),k:btOf(g)})),code:'E',
-      hint:'I<sup>A</sup> and I<sup>B</sup> are codominant. Both hide <i>i</i>. <i>ii</i> makes no markers.',why:'I<sup>A</sup>I<sup>A</sup> or I<sup>A</sup><i>i</i> = A, I<sup>B</sup>I<sup>B</sup> or I<sup>B</sup><i>i</i> = B, I<sup>A</sup>I<sup>B</sup> = AB, <i>ii</i> = O.'}]; }
+      hint:'A and B are codominant. Both hide O. OO makes no markers.',why:'AA or AO = A, BB or BO = B, AB = AB, OO = O.'}]; }
 const S7={label:'Review',title:'Mixed review',min:30,
   icon:'<rect x="2.5" y="4" width="19" height="15" rx="2"/><path d="M2.5 9h19M2.5 14h19M8.8 4v15M15.2 4v15"/>',
   skill:'Mix every Unit 4 topic. Play the quiz show as a class on the projector, or solo for points. Then break out of the genetics vault.',
@@ -1715,12 +1716,16 @@ function typedProblem(parent, o){
 }
 
 /* ---------- written answer, scored by key ideas (two tries, like every problem) ---------- */
+function wpFeedback(box,o,ta,P){ let el=box.querySelector('.wpfb'); if(!el){ el=h('div',{class:'wpfb'}); box.appendChild(el); }
+  if(!(P.tries===1&&!P.checked)||!o.groups||!o.groups.length){ el.hidden=true; return; }
+  const t=(ta.value||'').toLowerCase(), cer=/\b(claim|evidence|reasoning)\b/i.test(o.q||'')&&o.model;
+  el.hidden=false; el.innerHTML=(cer?`<div class="wpmodel" oncopy="return false" oncontextmenu="return false"><b>Model answer:</b> ${o.model}</div>`:'')+'<div class="wpneed"><b>A strong answer has:</b> '+o.groups.map(g=>{ const ok=g[1].test(t); return `<span class="${ok?'got':'miss'}">${ok?'✓':'✗'} ${esc(String(g[0]))}</span>`; }).join(' ')+'</div><p class="wpnote">Add what is missing, then check again.</p>'; }
 function writtenProblem(parent, o){
   const P=st(o.id); if(P.val==null) P.val='';
   const box=probShell(parent,o.part,o.num,o.q,o.pts);
   const ta=h('textarea',{class:'wtext',rows:'5','aria-label':'Your answer','data-key':o.model}); ta.value=P.val; box.appendChild(ta);
   let wb=null;
-  if(o.bank){ wb=h('div',{class:'wbank'}); wb.innerHTML='<span class="lbl">Word bank: tap a word to add it to your answer.</span>';
+  if(false&&o.bank){ wb=h('div',{class:'wbank'}); wb.innerHTML='<span class="lbl">Word bank: tap a word to add it to your answer.</span>';
     o.bank.forEach(w=>{ const b=h('button',{type:'button'},w); b.addEventListener('click',()=>{ if(P.checked) return;
       const s=ta.selectionStart!=null?ta.selectionStart:ta.value.length, e=ta.selectionEnd!=null?ta.selectionEnd:s; const pre=ta.value.slice(0,s), post=ta.value.slice(e);
       const add=(pre&&!/\s$/.test(pre)?' ':'')+w+(post&&!/^\s/.test(post)?' ':''); ta.value=pre+add+post; P.val=ta.value; save(); ta.focus(); const c=(pre+add).length; try{ ta.setSelectionRange(c,c); }catch(_){} });
@@ -1729,8 +1734,8 @@ function writtenProblem(parent, o){
   box.appendChild(h('div',{class:'wkey'},'<b>Key:</b> '+o.model));
   ta.addEventListener('input',()=>{ P.val=ta.value; save(); });
   const ui=actions(box,o);
-  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const n=Math.min(o.pts,hits); return Array.from({length:o.pts},(_,i)=>i<n); };
-  function paint(){ ta.disabled=!!P.checked; if(wb) $$('button',wb).forEach(b=>b.disabled=!!P.checked); ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); }
+  const grade=()=>{ const t=ta.value.toLowerCase(); const hits=o.groups.filter(g=>g[1].test(t)).length; const G=o.groups.length||1; const n=hits===0?0:Math.min(o.pts, hits*2>=G?o.pts:Math.max(hits,Math.ceil(o.pts*hits/G))); return Array.from({length:o.pts},(_,i)=>i<n); };
+  function paint(){ ta.disabled=!!P.checked; if(wb) $$('button',wb).forEach(b=>b.disabled=!!P.checked); ui.cb.disabled=!!P.checked; showTry(ui,P,o.pts,o.why); wpFeedback(box,o,ta,P); }
   ui.cb.addEventListener('click',()=>{ if(P.checked) return;
     if(ta.value.trim().split(/\s+/).length<5){ ui.fb.hidden=false; ui.fb.className='fb no'; ui.fb.innerHTML='Write a full answer (at least one complete sentence) before you check.'; return; }
     gradeTry(P,grade(),o.pts); save(); cloudSave(true); paint(); refresh(); });
@@ -2058,7 +2063,7 @@ renderStart();
     (F.questions||[]).forEach(function(q,i){
       h+='<div class="q"><b>'+(i+1)+'. </b>'+(q.q||'')+' <i>('+(q.pts||'')+' pts)</i>';
       var L='ABCDEFGH';
-      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table><div>Word bank: '+(q.chips||[]).join(' · ')+'</div>'; }
+      if(q.type==='match'){ h+='<table style="margin-top:6px"><tr><th>'+(q.left||'')+'</th><th>'+(q.right||'')+'</th></tr>'+q.rows.map(function(r){return '<tr><td>'+r.t+'</td><td style="width:180px"></td></tr>';}).join('')+'</table>'; }
       else if(q.type==='two'){ [q.a,q.b].forEach(function(p){ h+='<div style="margin-top:6px">'+p.q+'</div>'+p.opts.map(function(o,j){return '<div class="opt">'+L[j]+'. '+o+'</div>';}).join(''); }); }
       else if(q.type==='sel'){ h+='<div><i>Select all that apply.</i></div>'+q.opts.map(function(o,j){return '<div class="opt">☐ '+o+'</div>';}).join(''); }
       else if(q.type==='sort'){ h+='<div>Sort into: '+q.bins.map(function(b){return '<b>'+b.label+'</b>';}).join(' / ')+'</div>'+q.items.map(function(it){return '<div class="opt">'+it.t+' → <span class="box"></span></div>';}).join(''); }

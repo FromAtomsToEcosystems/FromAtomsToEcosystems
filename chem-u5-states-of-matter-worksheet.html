@@ -563,6 +563,14 @@ textarea.wbox{width:100%;min-height:110px;font:inherit;font-size:16px;line-heigh
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="sheets-config.js"></script>
 <script>
+/* liquid particles: packed together at the bottom, spread across the whole container, touching but not in neat rows */
+function liqPts(x0,x1,yb,r,rows,seed){ let q=(seed||1)*9301+49297; const R=()=>{ q=(q*9301+49297)%233280; return q/233280; };
+  const pts=[], n=Math.max(2,Math.floor((x1-x0)/(2*r*1.04))), sp=(x1-x0)/n;
+  for(let j=0;j<rows;j++){ const top=j===rows-1, off=(j%2)?sp*0.5:0, cnt=off?n-1:n;
+    let drop=0; for(let i=0;i<cnt;i++){ if(top&&!drop&&i>0&&i<cnt-1&&R()<0.4){ drop=1; continue; } drop=0;
+      pts.push([x0+sp/2+off+i*sp+(R()-0.5)*r*0.35, yb-r-j*r*1.78-(R()-0.5)*r*0.3]); } }
+  return pts; }
+
 (() => {
 const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbxogHjPorTs1pPPt8TCxY_WzG3FAlfsz2a8rt3yVt7_4N_Y62OjQmyiWtmSY6i07Kja/exec';
 const BACKUP_TEACHERS = ['Austin', 'Mueller', 'McCue', 'Arce', 'Trimm', 'Garcia', 'Trimm/Callanan', 'Callanan'];
@@ -831,7 +839,7 @@ const sciNum = v => { const t = subFix(v).replace(/,/g, '').replace(/\s/g, '').r
 const BOX = (kind, seed, w = 110, h = 86) => { let r = seed * 9301 + 49297; const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
   let s = `<svg viewBox="0 0 120 92" width="${w}" height="${h}" role="img" aria-label="${kind} particle diagram"><rect x="2" y="2" width="116" height="88" rx="6" fill="#0b1322" stroke="#5fe1ff" stroke-width="2"/>`;
   if (kind === 'solid') for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) s += `<circle cx="${17 + j * 17}" cy="${78 - i * 16}" r="7" fill="#60a5fa"/>`;
-  if (kind === 'liquid') for (let k = 0; k < 16; k++) s += `<circle cx="${(14 + (k % 7) * 15 + rnd() * 4).toFixed(1)}" cy="${(78 - Math.floor(k / 7) * 15 - rnd() * 3).toFixed(1)}" r="7" fill="#60a5fa"/>`;
+  if (kind === 'liquid') liqPts(4, 116, 88, 7, 3, seed).forEach(([x, y]) => { s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="#60a5fa"/>`; });
   if (kind === 'gas') for (let k = 0; k < 6; k++) s += `<circle cx="${(14 + rnd() * 92).toFixed(1)}" cy="${(14 + rnd() * 64).toFixed(1)}" r="7" fill="#60a5fa"/>`;
   return s + '</svg>'; };
 const KEG = (Ts) => `<svg viewBox="0 0 460 210" class="wmap"><path d="M40 12V176H450" fill="none" stroke="#94a3b8" stroke-width="2"/>${Ts.map(([T, c, d, lab], k) => { const K = 0.45 * 155 / (Math.sqrt(150) * Math.exp(-0.5)), sc = Math.pow(300 / T, 1.5); let p = ''; for (let i = 0; i <= 80; i++) { const E = i / 80 * 1500; p += (i ? 'L' : 'M') + (40 + E / 1500 * 405).toFixed(1) + ' ' + Math.max(14, 176 - Math.sqrt(E) * Math.exp(-E / T) * K * sc).toFixed(1); } return `<path d="${p}" fill="none" stroke="${c}" stroke-width="3" ${d ? `stroke-dasharray="${d}"` : ''}/><text x="300" y="${30 + k * 18}" font-size="13" font-weight="700" fill="${c}">${lab}</text>`; }).join('')}<text x="245" y="200" font-size="13" text-anchor="middle" fill="#cbd5e1">Kinetic energy →</text></svg>`;
@@ -863,6 +871,8 @@ const P = [
     opts: [['Particles in all three states are always moving', true], ['Gas particles are far apart', true], ['Kelvin temperatures are never negative', true], ['A big pot of warm water is hotter than a cup of boiling water', false], ['Gas particles are bigger than solid particles', false]], why: 'All particles move; spacing changes, not size; amount doesn\'t set temperature.' },
   { id: 'p16', type: 'mc', title: 'Spot the mistake', pts: 1, q: 'A student converts 50 °C to kelvins as 50 − 273 = −223 K. What is wrong?', opts: ['Nothing is wrong', 'They should add 273: 323 K', 'They should multiply by 273', 'Kelvin can\'t be used for water'], a: 1, why: 'K = °C + 273.' },
   { id: 'p17', type: 'mc', title: 'Spot the mistake', pts: 1, q: 'A student says the particles in an ice cube are completely still. What is wrong?', opts: ['Solid particles vibrate in place', 'Nothing is wrong', 'Ice particles fly around', 'Ice has no particles'], a: 0, why: 'All particles move; in solids they vibrate.' },
+  { id: 'p19', type: 'mc', title: 'Rank the attractions', pts: 1, vis: () => `<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><figure style="margin:0;text-align:center">${BOX('gas', 2)}<figcaption>X</figcaption></figure><figure style="margin:0;text-align:center">${BOX('solid', 4)}<figcaption>Y</figcaption></figure><figure style="margin:0;text-align:center">${BOX('liquid', 6)}<figcaption>Z</figcaption></figure></div><p class="small" style="text-align:center">All three are at the same temperature.</p>`, q: 'Rank the substances from <b>weakest</b> to <b>strongest</b> intermolecular forces.', opts: ['X, Z, Y', 'Y, Z, X', 'Z, X, Y', 'X, Y, Z'], a: 0, why: 'Gas (X) has the weakest attractions, then liquid (Z), then solid (Y) with the strongest.' },
+  { id: 'p20', type: 'mc', title: 'Why a solid?', pts: 1, q: 'At room temperature, iron is a solid and oxygen is a gas. What does this tell you?', opts: ['The particles in iron attract each other much more strongly', 'Oxygen particles are bigger', 'Iron particles do not move at all', 'Oxygen has stronger intermolecular forces'], a: 0, why: 'At the same temperature, stronger attractions hold particles together as a solid.' },
   { id: 'p18', type: 'write', title: 'Explain it', pts: 3, vis: () => KEG([[300, '#94a3b8', '6 5', '- - cool day'], [600, '#f97316', '', '— hot day']]),
     q: 'Explain why a puddle evaporates faster on a hot day. Use the words particles, kinetic energy, temperature, and escape.',
     groups: [['Higher temperature → more kinetic energy', [/temperature|hot/i, /kinetic|energy/i]], ['Particles move faster', [/particle/i, /fast|speed|move/i]], ['Fast particles escape into the air as gas', [/escape|evaporat|gas|vapor/i]]],
@@ -895,7 +905,7 @@ function grade(i) {
   if (p.type === 'ms') { const sel = a.sel || []; const good = p.opts.filter((o, k) => o[1] && sel.includes(k)).length, bad = p.opts.filter((o, k) => !o[1] && sel.includes(k)).length; return Math.max(0, good - bad); }
   if (p.type === 'drag') return p.tokens.filter(t => (a.place || {})[t[0]] === t[2]).length;
   if (p.type === 'fill') return p.blanks.filter((b, k) => b[2] === 'arr' ? normArr((a.v || {})[k]) === b[1] : fillMatch((a.v || {})[k], b[1])).length;
-  if (p.type === 'write') return p.groups.filter(([, res]) => res.every(re => re.test(a.text || ''))).length;
+  if (p.type === 'write') { const h = p.groups.filter(([, res]) => res.some(re => re.test(a.text || ''))).length, G = p.groups.length || 1; return h === 0 ? 0 : (h * 2 >= G ? p.pts : Math.min(p.pts, Math.max(h, Math.ceil(p.pts * h / G)))); }
   if (p.type === 'build') return buildReport(p, a).filter(x => x[0] === 'y').length;
   return 0;
 }
@@ -987,7 +997,7 @@ function problemHTML(i) {
     ${!lock && it.checked ? '<p class="small muted">Fix the red boxes and check again. Your score counts your first check.</p>' : ''}`;
   if (p.type === 'write') { const t = KEYMODE ? p.model : (a.text || '');
     body = `<textarea id="wtext" class="wbox" ${lock ? 'disabled' : ''} placeholder="Write 2 to 4 sentences.">${esc(t)}</textarea>
-      <div class="bank" id="wbank">${bankChips(p, t)}</div>
+      
       ${chk ? `<div class="model"><b>Model answer:</b> ${p.model}</div><ul class="report">${p.groups.map(([lab, res]) => { const ok = res.every(re => re.test(t)); return `<li class="${ok ? 'y' : 'x'}"><span class="ic">${ok ? '✓' : '✗'}</span><span>${lab}</span></li>`; }).join('')}</ul>` : ''}`; }
   if (p.type === 'build') body = `<div class="builder"><div class="b-fig"><svg id="bsvg"></svg><p class="b-note" id="bcount"></p>${gainLegend}</div><div>
       <fieldset><legend>Nucleus</legend><div class="nuc-in"><label>Protons<input type="number" id="bp" min="0" max="40" inputmode="numeric"></label><label>Neutrons<input type="number" id="bn" min="0" max="40" inputmode="numeric"></label></div></fieldset>
@@ -1031,7 +1041,7 @@ function wireWork() {
     $$('.dbin, .dpool').forEach(b => { b.addEventListener('click', () => { if (W.sel) put(W.sel, b.dataset.b); }); b.addEventListener('dragover', ev => ev.preventDefault()); b.addEventListener('drop', ev => { ev.preventDefault(); put(ev.dataTransfer.getData('text/plain'), b.dataset.b); }); });
   }
   if (p.type === 'fill') $$('.fills input').forEach(inp => inp.addEventListener('input', () => { a.v = a.v || {}; a.v[inp.dataset.k] = inp.value; inp.classList.remove('right', 'wrong'); wsave(); }));
-  if (p.type === 'write') $('#wtext').addEventListener('input', ev => { a.text = ev.target.value; $('#wbank').innerHTML = bankChips(p, a.text); wsave(); });
+  if (p.type === 'write') $('#wtext').addEventListener('input', ev => { a.text = ev.target.value; wsave(); });
   if (p.type === 'write') $('#wtext').addEventListener('paste', ev => ev.preventDefault());
   if (p.type === 'build') mountBuilder(i);
 }

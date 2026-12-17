@@ -382,6 +382,769 @@ body.key .keyonly{display:block!important}
 </div>
 <div id="whPop" hidden role="tooltip"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script>
+/* APVIZ: chemistry visuals and draw-it activities for AP Chemistry lessons.
+   Self-contained. Hooks: APX.reqs (extra unlock requirements) and APX.mount(ctx) after each page build.
+   ctx = { req(n,id), S, simGet, simSet, save } */
+(function () {
+  const EN = { H: 2.20, B: 2.04, C: 2.55, N: 3.04, O: 3.44, F: 3.98, Cl: 3.16, S: 2.58, P: 2.19, Br: 2.96, I: 2.66, Xe: 2.60, Be: 1.57, Si: 1.90 };
+  const VAL = { H: 1, He: 2, Li: 1, Be: 2, B: 3, C: 4, N: 5, O: 6, F: 7, Ne: 8, Na: 1, Mg: 2, Al: 3, Si: 4, P: 5, S: 6, Cl: 7, Ar: 8, Br: 7, I: 7, Xe: 8, K: 1, Ca: 2 };
+  const COL = { H: '#e9eefb', C: '#5b6475', N: '#4f7dff', O: '#ff5f5f', F: '#8fe07a', Cl: '#3fcf6a', B: '#ffb0c8', S: '#ffd84a', P: '#ff9f40', Xe: '#3fd6c6', Br: '#c0603a', I: '#a070ff', Be: '#c8f07a', Si: '#d8b88a' };
+  const INK = 'var(--ink)', MUTED = 'var(--muted)', LP = '#ffcf5a', DIP = '#b19bff';
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const sub = s => String(s).replace(/(\D)(\d+)/g, (m, a, d) => a + [...d].map(x => '₀₁₂₃₄₅₆₇₈₉'[x]).join(''));
+  const ang = (dx, dy) => Math.atan2(dy, dx);
+  const deg = r => r * 180 / Math.PI;
+  const svgOpen = (w, h, label) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}" style="width:100%;max-width:${w}px;display:block;margin:0 auto">`;
+
+  /* ---------------- Lewis structures ---------------- */
+  function bondLines(a, b, order, r1, r2, color, extra) {
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, px = -uy, py = ux;
+    const x1 = a.x + ux * r1, y1 = a.y + uy * r1, x2 = b.x - ux * r2, y2 = b.y - uy * r2;
+    const offs = order === 1 ? [0] : order === 2 ? [-3.6, 3.6] : order === 3 ? [-5.5, 0, 5.5] : [];
+    return offs.map(o => `<line x1="${x1 + px * o}" y1="${y1 + py * o}" x2="${x2 + px * o}" y2="${y2 + py * o}" stroke="${color || INK}" stroke-width="2.4" stroke-linecap="round" ${extra || ''}/>`).join('');
+  }
+  function bondDirs(mol, i) { return mol.bonds.filter(b => (b[0] === i || b[1] === i) && (b[2] || 0) > 0).map(b => { const j = b[0] === i ? b[1] : b[0]; return ang(mol.atoms[j].x - mol.atoms[i].x, mol.atoms[j].y - mol.atoms[i].y); }); }
+  function linkDirs(mol, i) { return mol.bonds.filter(b => b[0] === i || b[1] === i).map(b => { const j = b[0] === i ? b[1] : b[0]; return ang(mol.atoms[j].x - mol.atoms[i].x, mol.atoms[j].y - mol.atoms[i].y); }); }
+  function lpSlots(dirs, n) {
+    const cand = [0, 90, 180, 270, 45, 135, 225, 315, 22, 158, 202, 338].map(d => d * Math.PI / 180);
+    const score = a => dirs.length ? Math.min(...dirs.map(d => { let x = Math.abs(((a - d) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return x; })) : Math.PI;
+    const picked = [];
+    for (let k = 0; k < n; k++) {
+      let best = null, bs = -1;
+      cand.forEach(a => { if (picked.includes(a)) return; const s = Math.min(score(a), picked.length ? Math.min(...picked.map(p => { let x = Math.abs(((a - p) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); return x; })) : Math.PI); if (s > bs + 0.01) { bs = s; best = a; } });
+      picked.push(best);
+    }
+    return picked;
+  }
+  function dots(x, y, a, r, col) {
+    const cx = x + Math.cos(a) * r, cy = y + Math.sin(a) * r, px = -Math.sin(a) * 4.2, py = Math.cos(a) * 4.2;
+    return `<circle cx="${cx + px}" cy="${cy + py}" r="2.6" fill="${col || LP}"/><circle cx="${cx - px}" cy="${cy - py}" r="2.6" fill="${col || LP}"/>`;
+  }
+  function single(x, y, a, r, col) { return `<circle cx="${x + Math.cos(a) * r}" cy="${y + Math.sin(a) * r}" r="2.6" fill="${col || LP}"/>`; }
+  function formalCharge(mol, i) { const at = mol.atoms[i]; const bo = mol.bonds.filter(b => b[0] === i || b[1] === i).reduce((t, b) => t + (b[2] || 0), 0); return VAL[at.el] - 2 * (at.lp || 0) - (at.rad ? 1 : 0) - bo; }
+  function lewisSVG(mol, o) {
+    o = o || {}; const W = o.w || 300, H = o.h || 170;
+    let s = svgOpen(W, H, o.label || 'Lewis structure');
+    const rad = a => a.el.length > 1 ? 21 : 13;
+    mol.bonds.forEach(b => { s += bondLines(mol.atoms[b[0]], mol.atoms[b[1]], b[2], rad(mol.atoms[b[0]]), rad(mol.atoms[b[1]])); });
+    mol.atoms.forEach((a, i) => {
+      const dirs = linkDirs(mol, i), n = a.lp || 0, slots = lpSlots(dirs, n + (a.rad ? 1 : 0));
+      slots.slice(0, n).forEach(t => s += dots(a.x, a.y, t, 17));
+      if (a.rad) s += single(a.x, a.y, slots[n], 17);
+      s += `<text x="${a.x}" y="${a.y + 7}" text-anchor="middle" font-size="20" font-weight="700" fill="${a.hl ? 'var(--amber)' : INK}">${a.el}</text>`;
+      if (o.fc) { const f = formalCharge(mol, i); if (f) s += `<text x="${a.x + 15}" y="${a.y - 12}" font-size="12" font-weight="700" fill="${f > 0 ? 'var(--sky)' : 'var(--red)'}">${f > 0 ? '+' + (f > 1 ? f : '') : (f < -1 ? f : '−')}</text>`; }
+    });
+    if (mol.charge) { const xs = mol.atoms.map(a => a.x), ys = mol.atoms.map(a => a.y), x0 = Math.min(...xs) - 30, x1 = Math.max(...xs) + 30, y0 = Math.min(...ys) - 30, y1 = Math.max(...ys) + 30;
+      s += `<path d="M${x0 + 8} ${y0} H${x0} V${y1} H${x0 + 8} M${x1 - 8} ${y0} H${x1} V${y1} H${x1 - 8}" stroke="${INK}" stroke-width="2" fill="none"/><text x="${x1 + 4}" y="${y0 + 10}" font-size="15" font-weight="700" fill="${INK}">${mol.charge > 0 ? (mol.charge > 1 ? mol.charge : '') + '+' : (mol.charge < -1 ? -mol.charge : '') + '−'}</text>`; }
+    if (o.cap) s += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="13" fill="${MUTED}">${o.cap}</text>`;
+    return s + '</svg>';
+  }
+
+  /* ---------------- electron-dot symbols ---------------- */
+  const DOTPOS = [[0, -1, -1], [0, -1, 1], [1, 0, -1], [1, 0, 1], [0, 1, -1], [0, 1, 1], [-1, 0, -1], [-1, 0, 1]]; // side vector, offset sign
+  function dotXY(cx, cy, k) { const [sx, sy, o] = DOTPOS[k]; return [cx + sx * 24 + (sy ? o * 6 : 0), cy + sy * 24 + (sx ? o * 6 : 0)]; }
+  function dotSymbolSVG(el, n, o) {
+    o = o || {}; const W = o.w || 90, H = o.h || 96, cx = W / 2, cy = 44; let s = svgOpen(W, H, `${el} electron-dot symbol`);
+    s += `<text x="${cx}" y="${cy + 8}" text-anchor="middle" font-size="24" font-weight="700" fill="${INK}">${el}</text>`;
+    const order = [0, 2, 4, 6, 1, 3, 5, 7];
+    order.slice(0, n).forEach(k => { const [x, y] = dotXY(cx, cy, k); s += `<circle cx="${x}" cy="${y}" r="3.3" fill="${LP}"/>`; });
+    if (o.cap) s += `<text x="${cx}" y="${H - 4}" text-anchor="middle" font-size="11" fill="${MUTED}">${o.cap}</text>`;
+    return s + '</svg>';
+  }
+
+  /* ---------------- VSEPR 3D-ish shapes ---------------- */
+  const POS = {
+    2: [[-1, 0, 'p'], [1, 0, 'p']],
+    3: [[0, -1, 'p'], [-0.87, 0.5, 'p'], [0.87, 0.5, 'p']],
+    4: [[0, -1, 'p'], [0.88, 0.22, 'd'], [-0.92, 0.38, 'p'], [0.5, 0.8, 'w']],
+    5: [[-1, 0.05, 'p'], [0.78, -0.33, 'd'], [0.7, 0.45, 'w'], [0, -1, 'p'], [0, 1, 'p']],
+    6: [[0, 1, 'p'], [0, -1, 'p'], [-1, 0, 'p'], [1, 0, 'p'], [-0.6, 0.42, 'w'], [0.6, -0.42, 'd']]
+  };
+  const LPFIRST = { 2: [], 3: [0], 4: [0, 1], 5: [0, 1, 2], 6: [0, 1] };
+  const EGEOM = { 2: 'linear', 3: 'trigonal planar', 4: 'tetrahedral', 5: 'trigonal bipyramidal', 6: 'octahedral' };
+  const MGEOM = { '2,0': 'linear', '3,0': 'trigonal planar', '2,1': 'bent', '4,0': 'tetrahedral', '3,1': 'trigonal pyramidal', '2,2': 'bent', '5,0': 'trigonal bipyramidal', '4,1': 'seesaw', '3,2': 'T-shaped', '2,3': 'linear', '6,0': 'octahedral', '5,1': 'square pyramidal', '4,2': 'square planar' };
+  const ANGLE = { '2,0': '180°', '3,0': '120°', '2,1': '<120° (about 117°)', '4,0': '109.5°', '3,1': '<109.5° (about 107°)', '2,2': '<109.5° (about 104.5°)', '5,0': '90° and 120°', '4,1': '<90° and <120°', '3,2': '<90°', '2,3': '180°', '6,0': '90°', '5,1': '<90°', '4,2': '90°' };
+  function shapeOf(b, l) { return MGEOM[b + ',' + l] || ''; }
+  function vseprSVG(b, l, o) {
+    o = o || {}; const d = b + l, W = o.w || 320, H = o.h || 250, cx = W / 2, cy = H / 2 - 8, R = o.R || 78;
+    let s = svgOpen(W, H, `${shapeOf(b, l) || 'shape'}: ${b} bonded atoms and ${l} lone pairs`);
+    if (!POS[d] || l > (LPFIRST[d] || []).length && !(d === 5 && l <= 3)) { return s + `<text x="${cx}" y="${cy}" text-anchor="middle" fill="${MUTED}" font-size="15">Not a common shape</text></svg>`; }
+    const lpIdx = (LPFIRST[d] || []).slice(0, l), pos = POS[d];
+    const atoms = [], lps = [];
+    pos.forEach((p, k) => (lpIdx.includes(k) ? lps : atoms).push(p));
+    const outer = o.outer || 'F', central = o.central || 'X', K = R / 78;
+    // back (dash) first, then lone pairs, plane bonds, central atom, wedges on top
+    const draw = [];
+    atoms.forEach(([x, y, t]) => draw.push({ z: t === 'd' ? 0 : t === 'p' ? 2 : 4, f: () => {
+      const ex = cx + x * R, ey = cy + y * R;
+      let h = '';
+      if (t === 'p') h += `<line x1="${cx}" y1="${cy}" x2="${ex}" y2="${ey}" stroke="${INK}" stroke-width="${4 * K + 1}" stroke-linecap="round"/>`;
+      else if (t === 'w') { const px = -y * 9 * K, py = x * 9 * K; const sx = cx + x * 17 * K, sy = cy + y * 17 * K; h += `<polygon points="${sx + px * .15},${sy + py * .15} ${sx - px * .15},${sy - py * .15} ${ex + px},${ey + py} ${ex - px},${ey - py}" fill="${INK}"/>`; }
+      else { for (let i = 1; i <= 7; i++) { const f = i / 8, mx = cx + x * R * f, my = cy + y * R * f, w = (1 + f * 8) * K, px = -y * w, py = x * w; h += `<line x1="${mx + px}" y1="${my + py}" x2="${mx - px}" y2="${my - py}" stroke="${INK}" stroke-width="${1.2 + K}"/>`; } }
+      const rr = (t === 'w' ? 17 : t === 'd' ? 12 : 15) * K;
+      h += `<circle cx="${ex}" cy="${ey}" r="${rr}" fill="${COL[outer] || '#8fe07a'}" stroke="#0c1426" stroke-width="1.5"/>`;
+      if (o.labels !== false) h += `<text x="${ex}" y="${ey + 5}" text-anchor="middle" font-size="${rr - 2}" font-weight="700" fill="#0c1426">${outer}</text>`;
+      return h; } }));
+    lps.forEach(([x, y]) => draw.push({ z: 1, f: () => {
+      const a = deg(Math.atan2(y, x)), L = R * 0.85;
+      return `<g transform="translate(${cx} ${cy}) rotate(${a})"><path d="M8 0 C ${L * 0.35} -${L * 0.42}, ${L * 1.05} -${L * 0.42}, ${L * 1.05} 0 C ${L * 1.05} ${L * 0.42}, ${L * 0.35} ${L * 0.42}, 8 0 Z" fill="${LP}" fill-opacity=".22" stroke="${LP}" stroke-width="1.6"/><circle cx="${L * 0.66}" cy="${-5 * K}" r="${3 * K + .5}" fill="${LP}"/><circle cx="${L * 0.66}" cy="${5 * K}" r="${3 * K + .5}" fill="${LP}"/></g>`; } }));
+    draw.push({ z: 3, f: () => `<circle cx="${cx}" cy="${cy}" r="${19 * K}" fill="${COL[central] || '#6cb8ff'}" stroke="#0c1426" stroke-width="1.5"/><text x="${cx}" y="${cy + 6 * K}" text-anchor="middle" font-size="${16 * K}" font-weight="700" fill="#0c1426">${central}</text>` });
+    draw.sort((a, b) => a.z - b.z).forEach(d => s += d.f());
+    if (o.caption !== false) s += `<text x="${cx}" y="${H - 26}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--teal)">${shapeOf(b, l)}</text><text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${MUTED}">electron geometry: ${EGEOM[d]} · angle ${ANGLE[b + ',' + l] || ''}</text>`;
+    return s + '</svg>';
+  }
+  function vseprChart() {
+    const rows = [[2, [[2, 0]]], [3, [[3, 0], [2, 1]]], [4, [[4, 0], [3, 1], [2, 2]]], [5, [[5, 0], [4, 1], [3, 2], [2, 3]]], [6, [[6, 0], [5, 1], [4, 2]]]];
+    return `<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:560px;font-size:.82rem">${rows.map(([d, list]) => `<tr><th style="text-align:left;padding:6px;border-bottom:1px solid var(--line);width:110px;color:var(--sky)">${d} domains<br><span style="color:var(--muted);font-weight:400">${EGEOM[d]}</span></th>${list.map(([b, l]) => `<td style="padding:4px;border-bottom:1px solid var(--line);text-align:center;width:150px">${vseprSVG(b, l, { w: 180, h: 170, R: 60, caption: false, labels: false })}<b>${shapeOf(b, l)}</b><br><span style="color:var(--muted)">${b} atoms, ${l} lone pair${l === 1 ? '' : 's'}<br>${ANGLE[b + ',' + l]}</span></td>`).join('')}${'<td></td>'.repeat(4 - list.length)}</tr>`).join('')}</table></div>`;
+  }
+
+  /* ---------------- dipoles ---------------- */
+  function dipArrow(x1, y1, x2, y2, col, w) {
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, px = -uy, py = ux, hx = x2 - ux * 11, hy = y2 - uy * 11, tx = x1 + ux * 9, ty = y1 + uy * 9;
+    return `<line x1="${x1}" y1="${y1}" x2="${hx}" y2="${hy}" stroke="${col}" stroke-width="${w || 2.6}"/><polygon points="${x2},${y2} ${hx + px * 6},${hy + py * 6} ${hx - px * 6},${hy - py * 6}" fill="${col}"/><line x1="${tx + px * 6}" y1="${ty + py * 6}" x2="${tx - px * 6}" y2="${ty - py * 6}" stroke="${col}" stroke-width="${w || 2.6}"/>`;
+  }
+  // mol for dipoles: atoms with 3D-ish 2D coords, bonds [i,j,order,style] style p|w|d
+  function ballBond(a, b, st) {
+    if (st === 'w') { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), px = -dy / L * 8, py = dx / L * 8; return `<polygon points="${a.x},${a.y} ${b.x + px},${b.y + py} ${b.x - px},${b.y - py}" fill="#7385aa"/>`; }
+    if (st === 'd') { let h = ''; for (let i = 1; i <= 6; i++) { const f = i / 7, mx = a.x + (b.x - a.x) * f, my = a.y + (b.y - a.y) * f, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), w = 1 + f * 7, px = -dy / L * w, py = dx / L * w; h += `<line x1="${mx + px}" y1="${my + py}" x2="${mx - px}" y2="${my - py}" stroke="#7385aa" stroke-width="2"/>`; } return h; }
+    return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#7385aa" stroke-width="6" stroke-linecap="round"/>`;
+  }
+  function bondDipoleDir(m, b) { const A = m.atoms[b[0]], B = m.atoms[b[1]]; const d = (EN[B.el] || 2.5) - (EN[A.el] || 2.5); return Math.abs(d) < 0.3 ? 0 : (d > 0 ? 1 : -1); } // +1: toward b[1]
+  function netDipole(m) { let x = 0, y = 0; m.bonds.forEach(b => { const A = m.atoms[b[0]], B = m.atoms[b[1]], d = (EN[B.el] || 2.5) - (EN[A.el] || 2.5); const L = Math.hypot(B.x - A.x, B.y - A.y); x += d * (B.x - A.x) / L; y += d * (B.y - A.y) / L; }); (m.lpDir || []).forEach(a => { x += 0.9 * Math.cos(a); y += 0.9 * Math.sin(a); }); return [x, y]; }
+  function dipoleSVG(m, o) {
+    o = o || {}; const W = o.w || 220, H = o.h || 190; let s = svgOpen(W, H, `${m.name} with bond dipoles`) + (o.cap ? '<g transform="translate(0 16)">' : '<g>');
+    const sorted = m.bonds.map((b, k) => ({ b, k, z: b[3] === 'd' ? 0 : b[3] === 'w' ? 2 : 1 })).sort((a, b) => a.z - b.z);
+    sorted.forEach(({ b }) => s += ballBond(m.atoms[b[0]], m.atoms[b[1]], b[3]));
+    (m.lpDir || []).forEach(a => { const c = m.atoms[0]; s += `<g transform="translate(${c.x} ${c.y}) rotate(${deg(a)})"><path d="M10 0 C 16 -14, 40 -14, 40 0 C 40 14, 16 14, 10 0 Z" fill="${LP}" fill-opacity=".2" stroke="${LP}" stroke-width="1.4"/><circle cx="28" cy="-4" r="2.4" fill="${LP}"/><circle cx="28" cy="4" r="2.4" fill="${LP}"/></g>`; });
+    m.atoms.forEach((a, i) => { const r = i === 0 ? 17 : 14; s += `<circle cx="${a.x}" cy="${a.y}" r="${r}" fill="${COL[a.el] || '#ccc'}" stroke="#0c1426" stroke-width="1.5"/><text x="${a.x}" y="${a.y + 5}" text-anchor="middle" font-size="${a.el.length > 1 ? 12 : 14}" font-weight="700" fill="#0c1426">${a.el}</text>`; });
+    const arrows = o.arrows || {};
+    m.bonds.forEach((b, k) => { const st = o.showAll ? bondDipoleDir(m, b) : (arrows[k] || 0); if (!st) return; const A = m.atoms[b[0]], B = m.atoms[b[1]], from = st > 0 ? A : B, to = st > 0 ? B : A;
+      const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), px = -dy / L * 15, py = dx / L * 15, ux = (to.x - from.x) / L, uy = (to.y - from.y) / L;
+      s += dipArrow(from.x + px + ux * 10, from.y + py + uy * 10, to.x + px - ux * 10, to.y + py - uy * 10, DIP); });
+    if (o.delta) m.atoms.forEach((a, i) => { const ch = i === 0 ? (m.bonds.reduce((t, b) => t + bondDipoleDir(m, b), 0) > 0 ? 'δ+' : 'δ−') : (bondDipoleDir(m, m.bonds.find(b => b[1] === i) || [0, i]) > 0 ? 'δ−' : 'δ+'); if (i > 0 && !m.bonds.find(b => b[1] === i && bondDipoleDir(m, b))) return; s += `<text x="${a.x + 13}" y="${a.y - 13}" font-size="12" font-weight="700" fill="${ch === 'δ+' ? 'var(--sky)' : 'var(--red)'}">${ch}</text>`; });
+    s += '</g>';
+    if (o.net) { const [x, y] = netFor(m), L = Math.hypot(x, y);
+      if (L > 0.35) { const ux = x / L, uy = y / L, ox = W - 26, oy = H / 2 - 10; s += dipArrow(ox - ux * 22, oy - uy * 22, ox + ux * 22, oy + uy * 22, 'var(--teal)', 4) + `<text x="${ox}" y="${oy + 38}" text-anchor="middle" font-size="10" fill="var(--teal)">net</text>`; s += `<text x="${W / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--teal)" font-weight="700">net dipole: polar</text>`; }
+      else s += `<text x="${W / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="var(--amber)" font-weight="700">dipoles cancel: nonpolar</text>`; }
+    if (o.cap) s += `<text x="${W / 2}" y="${16}" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">${o.cap}</text>`;
+    return s + '</svg>';
+  }
+  const DM = {
+    CO2: { name: 'CO₂', atoms: [{ el: 'C', x: 110, y: 90 }, { el: 'O', x: 40, y: 90 }, { el: 'O', x: 180, y: 90 }], bonds: [[0, 1, 2, 'p'], [0, 2, 2, 'p']], polar: false },
+    H2O: { name: 'H₂O', atoms: [{ el: 'O', x: 110, y: 80 }, { el: 'H', x: 58, y: 128 }, { el: 'H', x: 162, y: 128 }], bonds: [[0, 1, 1, 'p'], [0, 2, 1, 'p']], lpDir: [-2.2, -0.94], polar: true },
+    BF3: { name: 'BF₃', atoms: [{ el: 'B', x: 110, y: 92 }, { el: 'F', x: 110, y: 30 }, { el: 'F', x: 56, y: 123 }, { el: 'F', x: 164, y: 123 }], bonds: [[0, 1, 1, 'p'], [0, 2, 1, 'p'], [0, 3, 1, 'p']], polar: false },
+    NH3: { name: 'NH₃', atoms: [{ el: 'N', x: 110, y: 78 }, { el: 'H', x: 58, y: 118 }, { el: 'H', x: 125, y: 136 }, { el: 'H', x: 160, y: 108 }], bonds: [[0, 1, 1, 'p'], [0, 2, 1, 'w'], [0, 3, 1, 'd']], lpDir: [-Math.PI / 2], polar: true },
+    CCl4: { name: 'CCl₄', atoms: [{ el: 'C', x: 110, y: 92 }, { el: 'Cl', x: 110, y: 30 }, { el: 'Cl', x: 52, y: 118 }, { el: 'Cl', x: 130, y: 146 }, { el: 'Cl', x: 168, y: 112 }], bonds: [[0, 1, 1, 'p'], [0, 2, 1, 'p'], [0, 3, 1, 'w'], [0, 4, 1, 'd']], polar: false, sym: true },
+    CHCl3: { name: 'CHCl₃', atoms: [{ el: 'C', x: 110, y: 92 }, { el: 'H', x: 110, y: 34 }, { el: 'Cl', x: 52, y: 118 }, { el: 'Cl', x: 130, y: 146 }, { el: 'Cl', x: 168, y: 112 }], bonds: [[0, 1, 1, 'p'], [0, 2, 1, 'p'], [0, 3, 1, 'w'], [0, 4, 1, 'd']], polar: true }
+  };
+  // CCl4 drawn in projection does not sum to exactly zero; use symmetry flag in the net display
+  function netFor(m) { return m.sym ? [0, 0] : netDipole(m); }
+
+  /* ---------------- orbitals ---------------- */
+  function lobe(cx, cy, a, L, col, op) { return `<g transform="translate(${cx} ${cy}) rotate(${a})"><path d="M0 0 C ${L * 0.3} -${L * 0.42}, ${L} -${L * 0.4}, ${L} 0 C ${L} ${L * 0.4}, ${L * 0.3} ${L * 0.42}, 0 0 Z" fill="${col}" fill-opacity="${op || 0.55}" stroke="${col}" stroke-width="1.4"/></g>`; }
+  function hybridSVG(t) {
+    const W = 200, H = 190, cx = 100, cy = 88; let s = svgOpen(W, H, `${t} hybrid orbitals`);
+    const sets2 = { sp: [0, 180], sp2: [0, 120, 240], sp3: [-90, 20, 160, 75] };
+    if (t !== 'sp3') s += `<g opacity=".5">${lobe(cx, cy, -90, 42, '#b19bff', .3)}${lobe(cx, cy, 90, 42, '#b19bff', .3)}</g>`;
+    sets2[t].forEach((a, k) => { const back = t === 'sp3' && k === 3; s += lobe(cx, cy, a, back ? 44 : 60, back ? '#4f7dff' : '#3fd6a0', back ? 0.35 : 0.55); });
+    s += `<circle cx="${cx}" cy="${cy}" r="6" fill="${INK}"/>`;
+    s += `<text x="${cx}" y="${H - 26}" text-anchor="middle" font-size="16" font-weight="700" fill="var(--teal)">${t.replace('2', '²').replace('3', '³')}</text><text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${MUTED}">${{ sp: '2 hybrids, 180° (+2 p left)', sp2: '3 hybrids, 120° (+1 p left)', sp3: '4 hybrids, 109.5°' }[t]}</text>`;
+    return s + '</svg>';
+  }
+  function sigmaPiSVG() {
+    const W = 460, H = 200; let s = svgOpen(W, H, 'Sigma bond from head-on overlap and pi bond from side-by-side overlap');
+    s += `<text x="115" y="18" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">σ bond: head-on overlap</text>`;
+    s += lobe(80, 100, 0, 55, '#3fd6a0', .5) + lobe(150, 100, 180, 55, '#3fd6a0', .5) + `<circle cx="80" cy="100" r="6" fill="${INK}"/><circle cx="150" cy="100" r="6" fill="${INK}"/><ellipse cx="115" cy="100" rx="17" ry="11" fill="var(--amber)" fill-opacity=".55"/><text x="115" y="160" text-anchor="middle" font-size="12" fill="${MUTED}">electron density ON the bond axis</text>`;
+    s += `<text x="345" y="18" text-anchor="middle" font-size="14" font-weight="700" fill="${INK}">π bond: side-by-side overlap</text>`;
+    [[310, 0], [380, 0]].forEach(([x]) => { s += lobe(x, 100, -90, 48, '#b19bff', .45) + lobe(x, 100, 90, 48, '#b19bff', .45); });
+    s += `<line x1="310" y1="100" x2="380" y2="100" stroke="${INK}" stroke-width="2" stroke-dasharray="4 4"/><circle cx="310" cy="100" r="6" fill="${INK}"/><circle cx="380" cy="100" r="6" fill="${INK}"/>`;
+    s += `<path d="M300 62 Q345 40 390 62" stroke="var(--amber)" stroke-width="5" fill="none" opacity=".7"/><path d="M300 138 Q345 160 390 138" stroke="var(--amber)" stroke-width="5" fill="none" opacity=".7"/><text x="345" y="185" text-anchor="middle" font-size="12" fill="${MUTED}">electron density ABOVE and BELOW the axis</text>`;
+    return s + '</svg>';
+  }
+
+  /* ---------------- activity helpers ---------------- */
+  function card(chip, title, intro, body, id) { return `<div class="card apx" id="${id}"><span class="chip ${chip}">${chip === 'try' ? 'Draw it' : chip === 'read' ? 'See it' : 'Practice'}</span><h3>${title}</h3>${intro ? `<p>${intro}</p>` : ''}${body}</div>`; }
+  function fbHTML(id) { return `<div class="row" style="margin-top:8px"><button class="btn primary" type="button" id="${id}chk">Check</button><span class="fb" id="${id}fb" style="margin:0"></span></div>`; }
+  function setFB(id, ok, msg) { const f = document.getElementById(id + 'fb'); if (f) { f.className = 'fb ' + (ok ? 'ok' : 'no'); f.innerHTML = msg; } }
+
+  /* Lewis builder: spec {key, name, atoms:[{el,x,y,target}], links:[[i,j]], total, charge, answer:{bonds:[orders], lp:[...]}} */
+  function lewisTarget(a) { return a.target || (a.el === 'H' ? 2 : 8); }
+  function lewisCheck(spec, st) {
+    if (spec.differ && spec.differ.every((v, k) => st.bo[k] === v)) return [false, 'That is the structure already shown. Move a double bond to make a different resonance structure.'];
+    const m = { atoms: spec.atoms.map((a, i) => ({ el: a.el, lp: st.lp[i] })), bonds: spec.links.map((l, k) => [l[0], l[1], st.bo[k]]) };
+    const used = st.lp.reduce((t, x) => t + 2 * x, 0) + st.bo.reduce((t, x) => t + 2 * x, 0);
+    if (used !== spec.total) return [false, `You placed <b>${used}</b> electrons, but ${sub(spec.name)} has <b>${spec.total}</b> valence electrons. ${used < spec.total ? 'Add lone pairs or bonds.' : 'Remove some.'}`];
+    for (let i = 0; i < spec.atoms.length; i++) { const a = spec.atoms[i], e = 2 * st.lp[i] + 2 * m.bonds.filter(b => b[0] === i || b[1] === i).reduce((t, b) => t + b[2], 0), tg = lewisTarget(a);
+      if (e !== tg) return [false, `${a.el}${spec.atoms.filter(x => x.el === a.el).length > 1 ? ' (one of them)' : ''} has <b>${e}</b> electrons around it; it should have <b>${tg}</b>.`]; }
+    const fcSum = mm => mm.atoms.reduce((t, a, i) => t + Math.abs(formalCharge(mm, i)), 0);
+    const best = fcSum({ atoms: spec.atoms.map((a, i) => ({ el: a.el, lp: spec.answer.lp[i] })), bonds: spec.links.map((l, k) => [l[0], l[1], spec.answer.bonds[k]]) });
+    if (fcSum(m) > best) return [false, 'Every atom is satisfied, but the formal charges are not as small as they can be. Try moving a double bond.'];
+    return [true, 'Correct! Every electron is placed and every atom is satisfied.'];
+  }
+  function lewisBuilderHTML(spec, pre) { return `<div class="apx-lb" data-lb="${pre}"><div class="fig" id="${pre}svg" style="cursor:pointer"></div><div class="readouts" id="${pre}ro"></div>
+     <div class="row" style="margin-top:6px"><button class="btn" type="button" id="${pre}reset">Start over</button><button class="btn primary" type="button" id="${pre}chk">Check</button><span class="fb" id="${pre}fb" style="margin:0"></span></div></div>`; }
+  function lewisBuilderInit(spec, pre, ctx, onOK) {
+    const key = 'apx_' + pre, st = ctx.simGet(spec.sec || 1, key, null) || { bo: spec.links.map(() => 1), lp: spec.atoms.map(() => 0), ok: false };
+    const W = spec.w || 320, H = spec.h || 190;
+    function draw() {
+      const m = { atoms: spec.atoms.map((a, i) => ({ el: a.el, x: a.x, y: a.y, lp: st.lp[i] })), bonds: spec.links.map((l, k) => [l[0], l[1], st.bo[k]]), charge: spec.charge };
+      let s = lewisSVG(m, { w: W, h: H, label: `Lewis structure builder for ${spec.name}` }).replace('</svg>', '');
+      spec.links.forEach((l, k) => { const a = spec.atoms[l[0]], b = spec.atoms[l[1]]; s += `<line data-b="${k}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="transparent" stroke-width="20" style="cursor:pointer"><title>Click to change the bond</title></line>`; });
+      spec.atoms.forEach((a, i) => { const e = 2 * st.lp[i] + 2 * spec.links.reduce((t, l, k) => t + ((l[0] === i || l[1] === i) ? st.bo[k] : 0), 0), tg = lewisTarget(a);
+        s += `<circle data-a="${i}" cx="${a.x}" cy="${a.y}" r="15" fill="transparent" style="cursor:pointer"><title>Click to add a lone pair</title></circle>`;
+        const ld = linkDirs({ atoms: spec.atoms, bonds: spec.links }, i); let vx = 0, vy = 0; ld.forEach(t => { vx -= Math.cos(t); vy -= Math.sin(t); });
+        const la = Math.hypot(vx, vy) > 0.3 ? Math.atan2(vy, vx) : (ld.length ? lpSlots(ld, 1)[0] : Math.PI / 2), lx = Math.min(W - 18, Math.max(18, a.x + Math.cos(la) * 40)), ly = Math.min(H - 6, Math.max(12, a.y + Math.sin(la) * 38 + 4));
+        s += `<text x="${lx}" y="${ly}" text-anchor="middle" font-size="10.5" fill="${e === tg ? 'var(--teal)' : 'var(--muted)'}">${e} e⁻</text>`; });
+      const svg = document.getElementById(pre + 'svg'); svg.innerHTML = (s + '</svg>').replace(`max-width:${W}px`, `max-width:${Math.round(W * 1.5)}px`);
+      const used = st.lp.reduce((t, x) => t + 2 * x, 0) + st.bo.reduce((t, x) => t + 2 * x, 0);
+      document.getElementById(pre + 'ro').innerHTML = `<span class="ro">Valence electrons <b>${spec.total}</b></span><span class="ro">Placed <b style="color:${used === spec.total ? 'var(--teal)' : used > spec.total ? 'var(--red)' : 'var(--ink)'}">${used}</b></span><span class="ro">Click a <b>bond</b>: single → double → triple</span><span class="ro">Click an <b>atom</b>: add a lone pair</span>`;
+      svg.querySelectorAll('[data-b]').forEach(el => el.addEventListener('click', () => { if (st.ok) return; const k = +el.dataset.b; st.bo[k] = st.bo[k] % 3 + 1; persist(); draw(); }));
+      svg.querySelectorAll('[data-a]').forEach(el => el.addEventListener('click', () => { if (st.ok) return; const i = +el.dataset.a, a = spec.atoms[i], mx = a.el === 'H' ? 0 : (a.maxlp != null ? a.maxlp : 3); st.lp[i] = st.lp[i] >= mx ? 0 : st.lp[i] + 1; persist(); draw(); }));
+    }
+    function persist() { ctx.simSet(spec.sec || 1, key, st); clearTimeout(persist.T); persist.T = setTimeout(ctx.save, 500); }
+    document.getElementById(pre + 'reset').addEventListener('click', () => { if (st.ok) return; st.bo = spec.links.map(() => 1); st.lp = spec.atoms.map(() => 0); persist(); draw(); setFB(pre, true, ''); });
+    document.getElementById(pre + 'chk').addEventListener('click', () => { const [ok, msg] = lewisCheck(spec, st); setFB(pre, ok, msg); if (ok) { st.ok = true; persist(); onOK && onOK(); } });
+    draw(); if (st.ok) setFB(pre, true, 'Correct! Every electron is placed and every atom is satisfied.');
+    return st;
+  }
+  function lewisKey(spec) { const m = { atoms: spec.atoms.map((a, i) => ({ el: a.el, x: a.x, y: a.y, lp: spec.answer.lp[i] })), bonds: spec.links.map((l, k) => [l[0], l[1], spec.answer.bonds[k]]), charge: spec.charge }; return `<div class="keyonly keytag" style="max-width:260px">${lewisSVG(m, { w: spec.w || 320, h: spec.h || 190 })}</div>`; }
+
+  /* dot-symbol builder */
+  function dotBuilderInit(el, pre, ctx, sec, onOK) {
+    const key = 'apx_' + pre, st = ctx.simGet(sec, key, null) || { on: [0, 0, 0, 0, 0, 0, 0, 0], ok: false };
+    const n = VAL[el];
+    function draw() {
+      const W = 120, H = 112, cx = 60, cy = 52; let s = svgOpen(W, H, `Place the valence electrons around ${el}`);
+      s += `<text x="${cx}" y="${cy + 9}" text-anchor="middle" font-size="28" font-weight="700" fill="${INK}">${el}</text>`;
+      for (let k = 0; k < 8; k++) { const [x, y] = dotXY(cx, cy, k); s += st.on[k] ? `<circle data-k="${k}" cx="${x}" cy="${y}" r="4.6" fill="${LP}" style="cursor:pointer"/>` : `<circle data-k="${k}" cx="${x}" cy="${y}" r="4.6" fill="transparent" stroke="var(--line2)" stroke-dasharray="2 2" style="cursor:pointer"/>`; }
+      s += `<text x="${cx}" y="${H - 4}" text-anchor="middle" font-size="11" fill="${MUTED}">${st.on.reduce((a, b) => a + b, 0)} dots</text>`;
+      const box = document.getElementById(pre + 'svg'); box.innerHTML = (s + '</svg>').replace('max-width:120px', 'max-width:170px');
+      box.querySelectorAll('[data-k]').forEach(c => c.addEventListener('click', () => { if (st.ok) return; st.on[+c.dataset.k] ^= 1; ctx.simSet(sec, key, st); draw(); }));
+    }
+    draw();
+    return { st, check() {
+      const cnt = st.on.reduce((a, b) => a + b, 0), sides = [0, 1, 2, 3].map(s => st.on[2 * s] + st.on[2 * s + 1]);
+      if (cnt !== n) return [false, `${el}: ${cnt} dots, but ${el} has ${n} valence electrons.`];
+      if (n <= 4 ? sides.some(x => x > 1) : sides.some(x => x === 0)) return [false, `${el}: put one dot on each side before you pair any up.`];
+      st.ok = true; ctx.simSet(sec, key, st); return [true, ''];
+    } };
+  }
+
+  /* dipole drawer */
+  function dipoleDrawerInit(m, pre, ctx, sec) {
+    const key = 'apx_' + pre, st = ctx.simGet(sec, key, null) || { a: m.bonds.map(() => 0), net: '', ok: false };
+    function draw() {
+      let s = dipoleSVG(m, { arrows: Object.fromEntries(st.a.map((v, k) => [k, v === 1 ? 1 : v === 2 ? -1 : 0])), net: st.ok, cap: m.name, w: 220, h: 200 }).replace('</svg>', '');
+      s += '<g transform="translate(0 16)">'; m.bonds.forEach((b, k) => { const A = m.atoms[b[0]], B = m.atoms[b[1]]; s += `<line data-d="${k}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="transparent" stroke-width="22" style="cursor:pointer"><title>Click to draw the dipole arrow</title></line>`; }); s += '</g>';
+      const box = document.getElementById(pre + 'svg'); box.innerHTML = s + '</svg>';
+      box.querySelectorAll('[data-d]').forEach(l => l.addEventListener('click', () => { if (st.ok) return; const k = +l.dataset.d; st.a[k] = (st.a[k] + 1) % 3; ctx.simSet(sec, key, st); draw(); }));
+      const sel = document.getElementById(pre + 'net'); if (sel) sel.value = st.net;
+    }
+    draw();
+    document.getElementById(pre + 'net').addEventListener('change', e => { st.net = e.target.value; ctx.simSet(sec, key, st); });
+    return { st, check() {
+      for (let k = 0; k < m.bonds.length; k++) { const want = bondDipoleDir(m, m.bonds[k]), got = st.a[k] === 1 ? 1 : st.a[k] === 2 ? -1 : 0;
+        if (got !== want) return [false, `${m.name}: check the arrow on the ${m.atoms[m.bonds[k][0]].el}–${m.atoms[m.bonds[k][1]].el} bond. It points toward the more electronegative atom.`]; }
+      if (!st.net) return [false, `${m.name}: choose polar or nonpolar.`];
+      if ((st.net === 'polar') !== m.polar) return [false, `${m.name}: look at the shape. Do the arrows cancel?`];
+      st.ok = true; ctx.simSet(sec, key, st); draw(); return [true, ''];
+    } };
+  }
+
+  /* sigma/pi bond labeler: m = lewis-style mol with atoms (x,y,lp) and bonds [i,j,order] */
+  function sigmaInit(m, pre, ctx, sec) {
+    const key = 'apx_' + pre, st = ctx.simGet(sec, key, null) || { l: m.bonds.map(() => 0), ok: false };
+    const LAB = ['?', 'σ', 'σ + π', 'σ + 2π'];
+    function draw() {
+      let s = lewisSVG(m, { w: m.w || 300, h: m.h || 150 }).replace('</svg>', '');
+      m.bonds.forEach((b, k) => { const A = m.atoms[b[0]], B = m.atoms[b[1]], mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+        s += `<g data-s="${k}" style="cursor:pointer"><line x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" stroke="transparent" stroke-width="22"/><rect x="${mx - 30}" y="${my - 36}" width="60" height="22" rx="6" fill="${st.l[k] ? 'var(--panel2)' : 'var(--bg2)'}" stroke="${st.l[k] ? 'var(--violet)' : 'var(--amber)'}"/><text x="${mx}" y="${my - 20}" text-anchor="middle" font-size="13" font-weight="700" fill="${INK}">${LAB[st.l[k]]}</text></g>`; });
+      const box = document.getElementById(pre + 'svg'); box.innerHTML = s + '</svg>';
+      box.querySelectorAll('[data-s]').forEach(g => g.addEventListener('click', () => { if (st.ok) return; const k = +g.dataset.s; st.l[k] = st.l[k] % 3 + 1; ctx.simSet(sec, key, st); draw(); }));
+    }
+    draw();
+    return { st, check() { const bad = m.bonds.findIndex((b, k) => st.l[k] !== b[2]); if (bad >= 0) return [false, `${m.name}: check the ${m.atoms[m.bonds[bad][0]].el}–${m.atoms[m.bonds[bad][1]].el} bond. Single = σ, double = σ + π, triple = σ + 2π.`]; st.ok = true; ctx.simSet(sec, key, st); return [true, '']; } };
+  }
+
+  /* mounting: lesson configs push into APX.cards = [{sec, after:'read'|'try'|'end', html(ctx), init(ctx)}] */
+  const APX = window.APX = window.APX || {};
+  Object.assign(APX, { fc: formalCharge, lpSlots, EN, VAL, COL, lewisSVG, dotSymbolSVG, vseprSVG, vseprChart, shapeOf, dipoleSVG, DM, hybridSVG, sigmaPiSVG, card, fbHTML, setFB, lewisBuilderHTML, lewisBuilderInit, lewisKey, dotBuilderInit, dipoleDrawerInit, sigmaInit, sub, netFor });
+  APX.cards = APX.cards || []; APX.figs = APX.figs || []; APX.reqs = APX.reqs || {};
+  APX.mount = function (ctx) {
+    APX.figs.forEach(f => { const page = document.getElementById('page' + f.sec); if (!page) return; const reads = [...page.querySelectorAll('.card')].filter(c => c.querySelector('.chip.read'));
+      const target = reads[f.read || 0]; if (!target || target.querySelector('.apx-fig-' + f.id)) return; const d = document.createElement('div'); d.className = 'fig apx-fig-' + f.id; d.style.marginTop = '12px'; d.innerHTML = f.html(); target.appendChild(d); });
+    APX.cards.forEach(c => { const page = document.getElementById('page' + c.sec); if (!page || document.getElementById(c.id)) return;
+      const cards = [...page.querySelectorAll(':scope > .card')]; let ref = null;
+      if (c.after === 'read') ref = cards.filter(x => x.querySelector('.chip.read'))[c.n || 0];
+      else if (c.after === 'try') ref = cards.filter(x => x.querySelector('.chip.try'))[c.n || 0];
+      const wrap = document.createElement('div'); wrap.innerHTML = c.html(ctx); const el = wrap.firstElementChild;
+      if (ref) ref.after(el); else { const ub = page.querySelector('[id^="unlock"], .unlock'); if (ub) ub.before(el); else page.appendChild(el); }
+      try { c.init && c.init(ctx); } catch (e) { console.error('APX card', c.id, e); } });
+    (APX.after || []).forEach(f => { try { f(ctx); } catch (e) { console.error('APX after', e); } });
+  };
+})();
+
+/* APVIZ part 2: particle pictures, graphs, and generic label/select activities (appended to apviz.js) */
+(function () {
+  const X = window.APX, INK = 'var(--ink)', MUTED = 'var(--muted)', LP = '#ffcf5a';
+  const so = (w, h, l) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${l}" style="width:100%;max-width:${w}px;display:block;margin:0 auto">`;
+  const ion = (x, y, r, fill, t, tc) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="#0c1426" stroke-width="1.2"/>${t ? `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="${Math.min(12, r)}" font-weight="700" fill="${tc || '#0c1426'}">${t}</text>` : ''}`;
+  const cap = (W, H, t) => t ? `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${MUTED}" ${t.length * 6.4 > W - 8 ? `textLength="${W - 8}" lengthAdjust="spacingAndGlyphs"` : ''}>${t}</text>` : '';
+  /* particle pictures */
+  X.pic = {
+    ionic(c) { const W = 200, H = 170; let s = so(W, H, 'ionic lattice'); for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) { const na = (i + j) % 2 === 0; s += ion(22 + i * 31, 20 + j * 28, na ? 9 : 13, na ? '#b19bff' : '#3fcf6a', na ? '+' : '−'); } return s + cap(W, H, c) + '</svg>'; },
+    metal(c) { const W = 200, H = 170; let s = so(W, H, 'metal ions in a sea of electrons') + `<rect x="6" y="4" width="188" height="140" rx="10" fill="#4f7dff" fill-opacity=".18"/>`; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) s += ion(24 + i * 31, 24 + j * 34, 12, '#ffb36b', '+'); let k = 7; for (let n = 0; n < 26; n++) { k = (k * 9301 + 49297) % 233280; const x = 10 + (k % 180), y = 8 + ((k >> 3) % 132); s += `<circle cx="${x}" cy="${y}" r="2.6" fill="#6cb8ff"/>`; } return s + cap(W, H, c) + '</svg>'; },
+    network(c) { const W = 200, H = 170; let s = so(W, H, 'covalent network'); const P = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) P.push([22 + i * 31 + (j % 2) * 15, 22 + j * 36]);
+      P.forEach(([x, y], a) => P.forEach(([u, v], b) => { if (b > a && Math.hypot(u - x, v - y) < 40) s += `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${INK}" stroke-width="2.2"/>`; })); P.forEach(([x, y]) => s += ion(x, y, 8, '#9aa6b8')); return s + cap(W, H, c) + '</svg>'; },
+    molecular(c) { const W = 200, H = 170; let s = so(W, H, 'molecular solid'); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x = 30 + i * 46, y = 22 + j * 34, t = (i + j) % 2 ? 0.5 : -0.5; s += `<g transform="rotate(${t * 40} ${x} ${y})">${ion(x - 9, y, 10, '#a070ff')}${ion(x + 9, y, 10, '#a070ff')}</g>`; } return s + cap(W, H, c) + '</svg>'; },
+    subst(c) { const W = 200, H = 170; let s = so(W, H, 'substitutional alloy'); const z = [3, 8, 14, 19]; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const k = i + j * 6; s += ion(24 + i * 31, 24 + j * 34, 13, z.includes(k) ? '#9aa6b8' : '#ffb36b', z.includes(k) ? 'Zn' : 'Cu'); } return s + cap(W, H, c) + '</svg>'; },
+    inter(c) { const W = 200, H = 170; let s = so(W, H, 'interstitial alloy'); for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) s += ion(24 + i * 31, 24 + j * 34, 13, '#9aa6b8', 'Fe'); [[39, 41], [101, 75], [163, 41], [70, 109], [132, 109]].forEach(([x, y]) => s += ion(x, y, 6, '#5b6475', '', '#fff')); return s + cap(W, H, c) + '</svg>'; },
+    crystal(c) { return X.pic.network(c); },
+    amorphous(c) { const W = 200, H = 170; let s = so(W, H, 'amorphous solid'); let k = 11; const r = () => (k = (k * 9301 + 49297) % 233280) / 233280; const P = [];
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) P.push([22 + i * 31 + (r() - .5) * 22, 22 + j * 34 + (r() - .5) * 22]);
+      P.forEach(([x, y], a) => P.forEach(([u, v], b) => { const d = Math.hypot(u - x, v - y); if (b > a && d < 44 && r() > 0.25) s += `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${INK}" stroke-width="2.2"/>`; })); P.forEach(([x, y]) => s += ion(x, y, 8, '#9aa6b8')); return s + cap(W, H, c) + '</svg>'; },
+    phase(kind, c) { const W = 160, H = 170; let s = so(W, H, kind) + `<rect x="10" y="8" width="140" height="130" fill="none" stroke="${INK}" stroke-width="2"/>`; let k = kind.length * 77;
+      if (kind === 'solid') for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) s += ion(25 + i * 22, 24 + j * 24, 9, '#6cb8ff');
+      else if (kind === 'liquid') { for (let n = 0; n < 24; n++) { k = (k * 9301 + 49297) % 233280; const i = n % 6, j = Math.floor(n / 6); s += ion(24 + i * 22 + (k % 9) - 4, 62 + j * 20 + ((k >> 3) % 7) - 3, 9, '#6cb8ff'); } }
+      else { for (let n = 0; n < 6; n++) { k = (k * 9301 + 49297) % 233280; const x = 30 + (k % 100), y = 25 + ((k >> 4) % 95); s += ion(x, y, 9, '#6cb8ff') + `<line x1="${x}" y1="${y}" x2="${x + 18 - (k % 36)}" y2="${y + 14 - ((k >> 2) % 28)}" stroke="${MUTED}" stroke-width="1.5" marker-end=""/>`; } }
+      return s + cap(W, H, c) + '</svg>'; }
+  };
+  /* bond-polarity continuum */
+  X.enBar = function (marks) { const W = 520, H = 150, x0 = 30, x1 = 490, sx = v => x0 + (x1 - x0) * Math.min(v, 3.3) / 3.3; let s = so(W, H, 'electronegativity difference scale');
+    s += `<defs><linearGradient id="apxeng" x1="0" x2="1"><stop offset="0" stop-color="#3fd6a0"/><stop offset=".45" stop-color="#ffcf5a"/><stop offset="1" stop-color="#ff7f86"/></linearGradient></defs><rect x="${x0}" y="60" width="${x1 - x0}" height="18" rx="9" fill="url(#apxeng)"/>`;
+    [[0, 0.4, 'nonpolar covalent'], [0.4, 1.8, 'polar covalent'], [1.8, 3.3, 'ionic']].forEach(([a, b, t]) => s += `<text x="${(sx(a) + sx(b)) / 2}" y="100" text-anchor="middle" font-size="12.5" font-weight="700" fill="${INK}">${t}</text>`);
+    [0, 0.4, 1, 1.8, 2, 3].forEach(v => s += `<line x1="${sx(v)}" y1="78" x2="${sx(v)}" y2="84" stroke="${INK}"/><text x="${sx(v)}" y="118" text-anchor="middle" font-size="11" fill="${MUTED}">${v}</text>`);
+    s += `<text x="${W / 2}" y="138" text-anchor="middle" font-size="11" fill="${MUTED}">ΔEN (difference in electronegativity)</text>`;
+    (marks || []).forEach(([v, t], i) => s += `<polygon points="${sx(v)},58 ${sx(v) - 6},46 ${sx(v) + 6},46" fill="${INK}"/><text x="${sx(v)}" y="${40 - (i % 2) * 14}" text-anchor="middle" font-size="12" font-weight="700" fill="${INK}">${t}</text>`);
+    return s + '</svg>'; };
+  X.cloudBonds = function () { const W = 520, H = 130; let s = so(W, H, 'electron clouds for nonpolar, polar, and ionic bonds');
+    s += `<ellipse cx="90" cy="60" rx="62" ry="30" fill="#6cb8ff" fill-opacity=".35"/>${ion(65, 60, 12, '#e9eefb', 'H')}${ion(115, 60, 12, '#e9eefb', 'H')}<text x="90" y="118" text-anchor="middle" font-size="12" fill="${MUTED}">H₂: shared equally</text>`;
+    s += `<ellipse cx="275" cy="60" rx="62" ry="30" fill="#6cb8ff" fill-opacity=".18"/><ellipse cx="292" cy="60" rx="42" ry="28" fill="#6cb8ff" fill-opacity=".35"/>${ion(245, 60, 11, '#e9eefb', 'H')}${ion(298, 60, 16, '#3fcf6a', 'Cl')}<text x="245" y="34" text-anchor="middle" font-size="13" font-weight="700" fill="var(--sky)">δ+</text><text x="300" y="30" text-anchor="middle" font-size="13" font-weight="700" fill="var(--red)">δ−</text><text x="275" y="118" text-anchor="middle" font-size="12" fill="${MUTED}">HCl: shared unequally</text>`;
+    s += `${ion(410, 60, 12, '#b19bff', 'Na⁺')}<circle cx="470" cy="60" r="26" fill="#6cb8ff" fill-opacity=".3"/>${ion(470, 60, 18, '#3fcf6a', 'Cl⁻')}<text x="440" y="118" text-anchor="middle" font-size="12" fill="${MUTED}">NaCl: electron transferred</text>`;
+    return s + '</svg>'; };
+  /* potential-energy well: labeled points A-D optional */
+  X.peCurve = function (o) { o = o || {}; const W = 460, H = 260, x0 = 50, y0 = 30, w = 380, h = 190, ry = y0 + h * 0.42; let s = so(W, H, 'potential energy vs internuclear distance');
+    const re = 0.32, De = 0.82, a = 7; const f = r => De * ((1 - Math.exp(-a * (r - re))) ** 2 - 1);
+    const X = r => x0 + r * w, Y = e => ry - e * h * 0.5; let d = '';
+    for (let r = 0.2; r <= 1.0; r += 0.005) { const e = Math.min(1.0, f(r)); d += (d ? 'L' : 'M') + X(r).toFixed(1) + ' ' + Y(e).toFixed(1); }
+    s += `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y0 + h}" stroke="${INK}"/><line x1="${x0}" y1="${ry}" x2="${x0 + w}" y2="${ry}" stroke="${INK}" stroke-dasharray="4 4"/><text x="${x0 - 8}" y="${ry + 4}" text-anchor="end" font-size="11" fill="${MUTED}">0</text>`;
+    s += `<path d="${d}" fill="none" stroke="var(--teal)" stroke-width="3"/>`;
+    s += `<text x="${x0 + w / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${MUTED}">distance between nuclei →</text><text x="16" y="${y0 + h / 2}" text-anchor="middle" font-size="12" fill="${MUTED}" transform="rotate(-90 16 ${y0 + h / 2})">potential energy →</text>`;
+    const pts = { A: [X(0.235), Y(0.6)], B: [X(re), Y(-De)], C: [X(re) + 4, (ry + Y(-De)) / 2], D: [X(0.92), Y(f(0.92)) - 2] };
+    if (o.labels) { s += `<line x1="${X(re)}" y1="${ry}" x2="${X(re)}" y2="${Y(-De)}" stroke="var(--amber)" stroke-width="2" stroke-dasharray="3 3"/>`;
+      Object.entries(pts).forEach(([k, [x, y]]) => s += `<circle cx="${x}" cy="${y}" r="11" fill="var(--panel2)" stroke="var(--amber)" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--amber)">${k}</text>`); }
+    if (o.explain) { s += `<text x="${X(0.24) + 14}" y="${Y(0.75)}" font-size="11" fill="var(--red)">repulsion: nuclei too close</text><text x="${X(re) + 10}" y="${Y(-De) + 4}" font-size="11" fill="var(--amber)">bond length (lowest energy)</text><text x="${X(re) + 10}" y="${(ry + Y(-De)) / 2}" font-size="11" fill="var(--amber)">bond energy = depth of well</text><text x="${X(0.7)}" y="${ry - 8}" font-size="11" fill="${MUTED}">atoms far apart: PE = 0</text>`; }
+    return s + '</svg>'; };
+  /* hydride boiling point graph */
+  X.hydrides = function (o) { o = o || {}; const W = 480, H = 280, x0 = 60, y0 = 20, w = 380, h = 220; const Y = t => y0 + h - (t + 180) / 300 * h, Xp = p => x0 + 40 + (p - 2) * 110;
+    const D = [['group 14', '#9aa6b8', [['CH₄', -161], ['SiH₄', -112], ['GeH₄', -88], ['SnH₄', -52]]], ['group 15', '#6cb8ff', [['NH₃', -33], ['PH₃', -88], ['AsH₃', -62], ['SbH₃', -17]]], ['group 16', '#ff7f86', [['H₂O', 100], ['H₂S', -60], ['H₂Se', -41], ['H₂Te', -2]]], ['group 17', '#3fd6a0', [['HF', 20], ['HCl', -85], ['HBr', -67], ['HI', -35]]]];
+    let s = so(W, H, 'boiling points of hydrides by period');
+    [-150, -100, -50, 0, 50, 100].forEach(t => s += `<line x1="${x0}" y1="${Y(t)}" x2="${x0 + w}" y2="${Y(t)}" stroke="var(--line)"/><text x="${x0 - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="${MUTED}">${t}</text>`);
+    [2, 3, 4, 5].forEach(p => s += `<text x="${Xp(p)}" y="${y0 + h + 16}" text-anchor="middle" font-size="11" fill="${MUTED}">period ${p}</text>`);
+    s += `<text x="16" y="${y0 + h / 2}" text-anchor="middle" font-size="12" fill="${MUTED}" transform="rotate(-90 16 ${y0 + h / 2})">boiling point (°C)</text>`;
+    D.forEach(([g, col, pts], gi) => { s += `<polyline points="${pts.map((p, i) => `${Xp(i + 2)},${Y(p[1])}`).join(' ')}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
+      pts.forEach((p, i) => { s += `<circle ${o.clickable ? `data-sel="${p[0]}" style="cursor:pointer"` : ''} cx="${Xp(i + 2)}" cy="${Y(p[1])}" r="${o.clickable ? 8 : 5}" fill="${col}" stroke="#0c1426"/>`; if (o.names !== false) s += `<text x="${Xp(i + 2) + 10}" y="${Y(p[1]) + 4}" font-size="10.5" fill="${INK}">${p[0]}</text>`; });
+      s += `<text x="${x0 + w - 4}" y="${y0 + 14 + gi * 15}" text-anchor="end" font-size="11" font-weight="700" fill="${col}">${g}</text>`; });
+    return s + '</svg>'; };
+  /* water molecules for H-bond drawing; returns {svg, pairs} */
+  X.waterNet = function () {
+    const mols = [[90, 70, 200], [210, 60, 330], [150, 160, 260], [270, 170, 30], [60, 190, 300]];
+    const atoms = mols.map(([x, y, r]) => { const a = r * Math.PI / 180, h1 = a + 0.91, h2 = a - 0.91; return { O: [x, y], H: [[x + Math.cos(h1) * 26, y + Math.sin(h1) * 26], [x + Math.cos(h2) * 26, y + Math.sin(h2) * 26]] }; });
+    return atoms; };
+  /* generic: picture identification with dropdowns. items [{svg, ans}], opts [[value,label]] */
+  X.pickHTML = (pre, items, opts) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${items.map((it, i) => `<div class="fig">${it.svg}<select id="${pre}${i}" style="width:100%;margin-top:4px;padding:6px;border-radius:8px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);font-family:inherit"><option value="">Choose…</option>${opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select></div>`).join('')}</div>${X.fbHTML(pre)}<div class="keyonly keytag">Answer: ${items.map(it => (opts.find(o => o[0] === it.ans) || [, it.ans])[1]).join(' · ')}</div>`;
+  X.pickInit = function (pre, items, ctx, sec, reqId, okMsg) {
+    const key = 'apx_' + pre, st = ctx.simGet(sec, key, null) || { v: items.map(() => '') };
+    items.forEach((it, i) => { const s = document.getElementById(pre + i); s.value = st.v[i] || ''; s.addEventListener('change', () => { st.v[i] = s.value; s.style.borderColor = ''; ctx.simSet(sec, key, st); }); });
+    if (ctx.S.reqs[sec + '.' + reqId]) X.setFB(pre, true, okMsg);
+    document.getElementById(pre + 'chk').addEventListener('click', () => { let right = 0; items.forEach((it, i) => { const s = document.getElementById(pre + i), ok = s.value === it.ans; s.style.borderColor = ok ? 'var(--teal)' : 'var(--red)'; if (ok) right++; });
+      if (right === items.length) { X.setFB(pre, true, okMsg); ctx.req(sec, reqId); } else X.setFB(pre, false, `${right} of ${items.length} correct. Red ones need another look.`); });
+  };
+  /* generic: click-to-select elements inside an SVG (data-sel); answer = set of ids */
+  X.selectInit = function (pre, ctx, sec, reqId, answer, msgs) {
+    const key = 'apx_' + pre, st = ctx.simGet(sec, key, null) || { on: [] }; const box = document.getElementById(pre + 'svg');
+    const paint = () => box.querySelectorAll('[data-sel]').forEach(e => { const on = st.on.includes(e.dataset.sel); e.setAttribute('data-on', on ? '1' : ''); if (e.dataset.kind === 'line') { e.setAttribute('stroke', on ? 'var(--amber)' : 'var(--line2)'); e.setAttribute('stroke-dasharray', on ? '5 4' : '2 6'); e.setAttribute('stroke-width', on ? '3.5' : '2'); } else { e.setAttribute('stroke', on ? 'var(--amber)' : '#0c1426'); e.setAttribute('stroke-width', on ? '4' : '1'); } });
+    box.querySelectorAll('[data-sel]').forEach(e => e.addEventListener('click', () => { const id = e.dataset.sel; st.on = st.on.includes(id) ? st.on.filter(x => x !== id) : st.on.concat(id); ctx.simSet(sec, key, st); paint(); }));
+    paint(); if (ctx.S.reqs[sec + '.' + reqId]) X.setFB(pre, true, msgs.ok);
+    document.getElementById(pre + 'chk').addEventListener('click', () => { const miss = answer.filter(a => !st.on.includes(a)).length, extra = st.on.filter(a => !answer.includes(a)).length;
+      if (!miss && !extra) { X.setFB(pre, true, msgs.ok); ctx.req(sec, reqId); } else X.setFB(pre, false, extra ? msgs.extra(extra) : msgs.miss(miss)); });
+  };
+  /* formal-charge labeler: click atoms to set the FC you calculate */
+  X.fcInit = function (mol, pre, ctx, sec, W, H) {
+    const key = 'apx_' + pre, st = ctx.simGet(sec, key, null) || { f: mol.atoms.map(() => null), ok: false };
+    const VALS = [null, 0, 1, -1, 2, -2], lab = v => v === null ? '?' : v === 0 ? '0' : v > 0 ? '+' + v : '−' + (-v);
+    function draw() { let s = X.lewisSVG(mol, { w: W, h: H }).replace('</svg>', '');
+      mol.atoms.forEach((a, i) => s += `<g data-f="${i}" style="cursor:pointer"><circle cx="${a.x + 18}" cy="${a.y - 20}" r="11" fill="var(--panel2)" stroke="${st.f[i] === null ? 'var(--amber)' : 'var(--violet)'}" stroke-width="1.6"/><text x="${a.x + 18}" y="${a.y - 16}" text-anchor="middle" font-size="11" font-weight="700" fill="${INK}">${lab(st.f[i])}</text><circle cx="${a.x}" cy="${a.y}" r="15" fill="transparent"/></g>`);
+      const box = document.getElementById(pre + 'svg'); box.innerHTML = (s + '</svg>').replace(`max-width:${W}px`, `max-width:${Math.round(W * 1.35)}px`);
+      box.querySelectorAll('[data-f]').forEach(g => g.addEventListener('click', () => { if (st.ok) return; const i = +g.dataset.f, k = VALS.indexOf(st.f[i]); st.f[i] = VALS[(k + 1) % VALS.length]; if (st.f[i] === null) st.f[i] = 0; ctx.simSet(sec, key, st); draw(); })); }
+    draw();
+    return { st, check() { for (let i = 0; i < mol.atoms.length; i++) { const want = X.fc(mol, i); if (st.f[i] !== want) return [false, `${mol.name || ''}: check the formal charge on ${mol.atoms[i].el}. FC = valence − lone-pair electrons − bonds.`]; } st.ok = true; ctx.simSet(sec, key, st); return [true, '']; } };
+  };
+})();
+
+/* APVIZ part 3: atomic structure visuals (orbitals, PES, spectra, trends, ion tiles) */
+(function () {
+  const X = window.APX, INK = 'var(--ink)', M = 'var(--muted)', LP = '#ffcf5a';
+  const so = (w, h, l) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${l}" style="width:100%;max-width:${w}px;display:block;margin:0 auto">`;
+  X.so = so;
+  const SUBS = [['1s', 1], ['2s', 1], ['2p', 3], ['3s', 1], ['3p', 3], ['4s', 1], ['3d', 5], ['4p', 3]];
+  const CAP = { s: 2, p: 6, d: 10 };
+  /* ---- orbital box diagrams ---- */
+  X.boxSVG = function (fill, o) { o = o || {}; const rows = o.subs || SUBS.map(s => s[0]); const W = o.w || 420, H = 30 + rows.length * 34; let s = so(W, H, 'orbital box diagram');
+    rows.forEach((sub, r) => { const n = SUBS.find(x => x[0] === sub)[1], y = 14 + r * 34, e = fill[sub] || 0;
+      s += `<text x="10" y="${y + 20}" font-size="14" font-weight="700" fill="${INK}">${sub}</text>`;
+      for (let b = 0; b < n; b++) { const x = 60 + b * 40, up = e > b, dn = e > n + b; s += `<rect x="${x}" y="${y}" width="36" height="28" fill="var(--bg2)" stroke="${INK}" stroke-width="1.5"/>${up ? `<text x="${x + 12}" y="${y + 21}" text-anchor="middle" font-size="18" fill="${LP}">↑</text>` : ''}${dn ? `<text x="${x + 24}" y="${y + 21}" text-anchor="middle" font-size="18" fill="var(--sky)">↓</text>` : ''}`; } });
+    return s + '</svg>'; };
+  X.configStr = fill => SUBS.map(s => s[0]).filter(k => fill[k]).map(k => `${k}<sup>${fill[k]}</sup>`).join(' ');
+  /* interactive builder: spec {pre, Z(electrons to place), subs:[...], core:'[Ar]' optional, want:{sub:count}} */
+  X.boxBuilderInit = function (spec, ctx, sec) {
+    const key = 'apx_' + spec.pre, st = ctx.simGet(sec, key, null) || { b: {}, ok: false }; // b[sub] = array of 0/1/2 per box
+    spec.subs.forEach(su => { const n = SUBS.find(x => x[0] === su)[1]; if (!st.b[su]) st.b[su] = Array(n).fill(0); });
+    function draw() { const rows = spec.subs, W = 300, H = 14 + rows.length * 36; let s = so(W, H, 'click the boxes to add electrons');
+      rows.forEach((su, r) => { const y = 6 + r * 36; s += `<text x="8" y="${y + 21}" font-size="14" font-weight="700" fill="${INK}">${su}</text>`;
+        st.b[su].forEach((v, k) => { const x = 50 + k * 42; s += `<g data-box="${su}:${k}" style="cursor:pointer"><rect x="${x}" y="${y}" width="38" height="30" fill="var(--bg2)" stroke="${INK}" stroke-width="1.5"/>${v >= 1 ? `<text x="${x + 13}" y="${y + 22}" text-anchor="middle" font-size="19" fill="${LP}">↑</text>` : ''}${v === 2 ? `<text x="${x + 26}" y="${y + 22}" text-anchor="middle" font-size="19" fill="var(--sky)">↓</text>` : ''}</g>`; }); });
+      const box = document.getElementById(spec.pre + 'svg'); box.innerHTML = (s + '</svg>').replace(`max-width:${W}px`, `max-width:${W * 1.3}px`);
+      const tot = Object.values(st.b).flat().reduce((a, v) => a + v, 0); document.getElementById(spec.pre + 'ro').innerHTML = `<span class="ro">${spec.core ? spec.core + ' + ' : ''}placed <b>${tot}</b> of ${spec.Z}</span>`;
+      box.querySelectorAll('[data-box]').forEach(g => g.addEventListener('click', () => { if (st.ok) return; const [su, k] = g.dataset.box.split(':'); st.b[su][+k] = (st.b[su][+k] + 1) % 3; ctx.simSet(sec, key, st); draw(); })); }
+    draw();
+    return { st, check() {
+      const tot = Object.values(st.b).flat().reduce((a, v) => a + v, 0);
+      if (tot !== spec.Z) return [false, `${spec.name}: you placed ${tot} electrons; it needs ${spec.Z}${spec.core ? ' after the ' + spec.core + ' core' : ''}.`];
+      for (const su of spec.subs) { const got = st.b[su].reduce((a, v) => a + v, 0), want = spec.want[su] || 0; if (got !== want) return [false, `${spec.name}: check ${su}. Fill subshells in order (lowest energy first)${spec.ionNote ? '; for a cation, remove electrons from the highest n first' : ''}.`];
+        const arr = st.b[su]; if (arr.some(v => v === 2) && arr.some(v => v === 0)) return [false, `${spec.name}: Hund's rule. In ${su}, put one electron in each box before pairing.`]; }
+      st.ok = true; ctx.simSet(sec, key, st); return [true, '']; } };
+  };
+  X.aufbauSVG = function () { const W = 330, H = 260; let s = so(W, H, 'Aufbau filling order diagram'); const L = 'spdf';
+    const pos = (n, l) => [40 + l * 62, 30 + (n - 1) * 30];
+    for (let m = 1; m <= 8; m++) { const ent = []; for (let l = 0; l < 4; l++) { const n = m - l; if (n >= l + 1 && n <= 7 && !(n === 7 && l > 0) && !(n === 6 && l > 1) && !(n === 5 && l > 2)) ent.push([n, l]); } if (!ent.length) continue;
+      const a = pos(...ent[ent.length - 1]), b = pos(...ent[0]); s += `<line x1="${a[0] + 30}" y1="${a[1] - 16}" x2="${b[0] - 6}" y2="${b[1] + 8}" stroke="var(--amber)" stroke-width="1.8" opacity=".8"/><polygon points="${b[0] - 8},${b[1] + 10} ${b[0] - 2},${b[1] + 1} ${b[0] - 12},${b[1] + 2}" fill="var(--amber)"/>`; }
+    for (let n = 1; n <= 7; n++) for (let l = 0; l < Math.min(n, 4); l++) { if ((n === 7 && l > 0) || (n === 6 && l > 1) || (n === 5 && l > 2)) continue; const [x, y] = pos(n, l); s += `<text x="${x}" y="${y}" font-size="15" font-weight="700" fill="${INK}">${n}${L[l]}</text>`; }
+    s += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${M}">follow the arrows: 1s 2s 2p 3s 3p 4s 3d 4p 5s …</text>`; return s + '</svg>'; };
+  X.blockTable = function () { const W = 520, H = 190; let s = so(W, H, 'periodic table blocks'); const cw = 26, ch = 26, x0 = 20, y0 = 10;
+    const cell = (r, c, col) => s += `<rect x="${x0 + c * cw}" y="${y0 + r * ch}" width="${cw - 2}" height="${ch - 2}" fill="${col}" fill-opacity=".75"/>`;
+    for (let r = 0; r < 6; r++) { cell(r, 0, '#ff7f86'); if (r > 0) cell(r, 1, '#ff7f86'); if (r >= 3) for (let c = 2; c < 12; c++) cell(r, c, '#ffcf5a'); if (r >= 1) for (let c = 12; c < 18; c++) cell(r, c, '#6cb8ff'); } cell(0, 17, '#ff7f86');
+    s += `<text x="${x0 + 13}" y="${H - 8}" font-size="12" fill="#ff7f86" font-weight="700">s-block</text><text x="${x0 + 7 * cw}" y="${H - 8}" font-size="12" fill="#ffcf5a" font-weight="700">d-block (n − 1)</text><text x="${x0 + 14 * cw}" y="${H - 8}" font-size="12" fill="#6cb8ff" font-weight="700">p-block</text>`;
+    return s + '</svg>'; };
+  /* ---- Coulomb / shells ---- */
+  X.shellsSVG = function () { const W = 460, H = 200; let s = so(W, H, 'nucleus and electron shells');
+    const atom = (cx, Z, shells, lab) => { let h = ''; shells.forEach((n, i) => { const r = 28 + i * 24; h += `<circle cx="${cx}" cy="95" r="${r}" fill="none" stroke="var(--line2)"/>`; for (let k = 0; k < n; k++) { const a = k / n * 2 * Math.PI - Math.PI / 2; h += `<circle cx="${cx + r * Math.cos(a)}" cy="${95 + r * Math.sin(a)}" r="4" fill="#6cb8ff"/>`; } });
+      return h + `<circle cx="${cx}" cy="95" r="14" fill="#ff7f86"/><text x="${cx}" y="100" text-anchor="middle" font-size="12" font-weight="700" fill="#0c1426">+${Z}</text><text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${M}">${lab}</text>`; };
+    s += atom(110, 3, [2, 1], 'Li: valence e⁻ in n = 2, shielded by 2 core e⁻') + atom(340, 11, [2, 8, 1], 'Na: valence e⁻ in n = 3, farther away');
+    return s + '</svg>'; };
+  /* ---- trends ---- */
+  const RAD = { Li: 152, Be: 112, B: 85, C: 77, N: 75, O: 73, F: 72, Na: 186, Mg: 160, Al: 143, Si: 118, P: 110, S: 103, Cl: 100, K: 227 };
+  X.RAD = RAD;
+  X.radiusSVG = function () { const W = 520, H = 210; let s = so(W, H, 'atomic radii periods 2 and 3'); const r1 = ['Li', 'Be', 'B', 'C', 'N', 'O', 'F'], r2 = ['Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl'];
+    [r1, r2].forEach((row, i) => row.forEach((e, j) => { const r = RAD[e] / 8.5, x = 45 + j * 70, y = 52 + i * 100; s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#6cb8ff" fill-opacity=".35" stroke="#6cb8ff"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-size="13" font-weight="700" fill="${INK}">${e}</text><text x="${x}" y="${y + r + 13}" text-anchor="middle" font-size="10" fill="${M}">${RAD[e]} pm</text>`; }));
+    s += `<text x="${W - 4}" y="${H - 4}" text-anchor="end" font-size="11" fill="${M}">→ smaller across a period · ↓ larger down a group</text>`; return s + '</svg>'; };
+  X.ionSizeSVG = function () { const W = 420, H = 150; let s = so(W, H, 'atom and ion sizes'); const pair = (x, a, ar, b, br, bc) => `<circle cx="${x}" cy="65" r="${ar / 4}" fill="#6cb8ff" fill-opacity=".35" stroke="#6cb8ff"/><text x="${x}" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="${INK}">${a}</text><text x="${x}" y="${65 + ar / 4 + 14}" text-anchor="middle" font-size="10" fill="${M}">${ar} pm</text><circle cx="${x + 100}" cy="65" r="${br / 4}" fill="${bc}" fill-opacity=".35" stroke="${bc}"/><text x="${x + 100}" y="70" text-anchor="middle" font-size="12" font-weight="700" fill="${INK}">${b}</text><text x="${x + 100}" y="${65 + br / 4 + 14}" text-anchor="middle" font-size="10" fill="${M}">${br} pm</text>`;
+    return s + pair(40, 'Na', 186, 'Na⁺', 102, '#b19bff') + pair(230, 'Cl', 100, 'Cl⁻', 181, '#3fcf6a') + `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${M}">cations shrink; anions grow</text></svg>`; };
+  const IE1 = [1312, 2372, 520, 900, 801, 1086, 1402, 1314, 1681, 2081, 496, 738, 578, 787, 1012, 1000, 1251, 1521, 419, 590], SYM = 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca'.split(' ');
+  X.ie1SVG = function () { const W = 520, H = 240, x0 = 50, y0 = 15, w = 450, h = 185; const Xz = z => x0 + (z - 1) / 19 * w, Y = v => y0 + h - v / 2500 * h; let s = so(W, H, 'first ionization energy vs atomic number');
+    [0, 500, 1000, 1500, 2000, 2500].forEach(v => s += `<line x1="${x0}" y1="${Y(v)}" x2="${x0 + w}" y2="${Y(v)}" stroke="var(--line)"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="${M}">${v}</text>`);
+    s += `<polyline points="${IE1.map((v, i) => `${Xz(i + 1)},${Y(v)}`).join(' ')}" fill="none" stroke="var(--teal)" stroke-width="2.5"/>`;
+    IE1.forEach((v, i) => s += `<circle cx="${Xz(i + 1)}" cy="${Y(v)}" r="3.5" fill="var(--teal)"/><text x="${Xz(i + 1)}" y="${Y(v) - 7}" text-anchor="middle" font-size="9" fill="${['He', 'Ne', 'Ar'].includes(SYM[i]) ? 'var(--amber)' : ['Li', 'Na', 'K'].includes(SYM[i]) ? 'var(--red)' : INK}">${SYM[i]}</text>`);
+    s += `<text x="${x0 + w / 2}" y="${H - 4}" text-anchor="middle" font-size="11" fill="${M}">atomic number → (first IE in kJ/mol)</text>`; return s + '</svg>'; };
+  X.ieBars = function (vals, lab, o) { o = o || {}; const W = o.w || 240, H = 170, max = Math.max(...vals); let s = so(W, H, `successive ionization energies ${lab || ''}`);
+    vals.forEach((v, i) => { const bh = v / max * 110, x = 22 + i * (W - 30) / vals.length; s += `<rect x="${x}" y="${130 - bh}" width="${(W - 30) / vals.length - 8}" height="${bh}" fill="${i > 0 && v / vals[i - 1] > 2.5 ? 'var(--red)' : '#6cb8ff'}"/><text x="${x + ((W - 30) / vals.length - 8) / 2}" y="${126 - bh}" text-anchor="middle" font-size="9" fill="${INK}">${v.toLocaleString()}</text><text x="${x + ((W - 30) / vals.length - 8) / 2}" y="144" text-anchor="middle" font-size="10" fill="${M}">IE${i + 1}</text>`; });
+    if (lab) s += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${INK}">${lab}</text>`; return s + '</svg>'; };
+  const ENT = { H: 2.20, Li: 0.98, Be: 1.57, B: 2.04, C: 2.55, N: 3.04, O: 3.44, F: 3.98, Na: 0.93, Mg: 1.31, Al: 1.61, Si: 1.90, P: 2.19, S: 2.58, Cl: 3.16, K: 0.82, Ca: 1.00, Ga: 1.81, Ge: 2.01, As: 2.18, Se: 2.55, Br: 2.96, Rb: 0.82, Sr: 0.95, In: 1.78, Sn: 1.96, Sb: 2.05, Te: 2.1, I: 2.66 };
+  X.enTable = function () { const rows = [['H'], ['Li', 'Be', 'B', 'C', 'N', 'O', 'F'], ['Na', 'Mg', 'Al', 'Si', 'P', 'S', 'Cl'], ['K', 'Ca', 'Ga', 'Ge', 'As', 'Se', 'Br'], ['Rb', 'Sr', 'In', 'Sn', 'Sb', 'Te', 'I']]; const W = 420, H = 230; let s = so(W, H, 'electronegativity values');
+    const col = v => { const t = (v - 0.8) / 3.2; return `hsl(${200 - t * 200},70%,${35 + t * 20}%)`; };
+    rows.forEach((r, i) => r.forEach((e, j) => { const x = 20 + j * 56, y = 10 + i * 40; s += `<rect x="${x}" y="${y}" width="52" height="36" rx="4" fill="${col(ENT[e])}"/><text x="${x + 26}" y="${y + 16}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${e}</text><text x="${x + 26}" y="${y + 30}" text-anchor="middle" font-size="10" fill="#fff">${ENT[e]}</text>`; }));
+    s += `<text x="${W - 4}" y="${H - 4}" text-anchor="end" font-size="11" fill="${M}">highest at the top right (F); lowest at the bottom left</text>`; return s + '</svg>'; };
+  X.miniTable = function (lab) { const W = 220, H = 120; let s = so(W, H, lab); for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++) s += `<rect x="${20 + c * 23}" y="${8 + r * 18}" width="21" height="16" fill="var(--bg2)" stroke="var(--line2)"/>`; return s + `<text x="${W / 2}" y="${H - 8}" text-anchor="middle" font-size="12" font-weight="700" fill="${INK}">${lab}</text></svg>`; };
+  /* ---- PES ---- */
+  X.pesSVG = function (peaks, o) { o = o || {}; const W = o.w || 460, H = o.h || 200, x0 = 30, w = W - 50, y0 = 150; const lx = v => Math.log10(v), lo = lx(0.3), hi = lx(400); const Xb = v => x0 + w - (lx(v) - lo) / (hi - lo) * w;
+    let s = so(W, H, o.label || 'photoelectron spectrum') + `<line x1="${x0}" y1="${y0}" x2="${x0 + w}" y2="${y0}" stroke="${INK}"/>`;
+    [300, 100, 30, 10, 3, 1].forEach(v => s += `<line x1="${Xb(v)}" y1="${y0}" x2="${Xb(v)}" y2="${y0 + 5}" stroke="${INK}"/><text x="${Xb(v)}" y="${y0 + 17}" text-anchor="middle" font-size="10" fill="${M}">${v}</text>`);
+    s += `<text x="${x0 + w / 2}" y="${y0 + 32}" text-anchor="middle" font-size="11" fill="${M}">← higher binding energy (MJ/mol, log scale)</text>`;
+    peaks.forEach((p, i) => { const x = Xb(p[0]), ph = p[1] * 18; s += `<rect x="${x - 5}" y="${y0 - ph}" width="10" height="${ph}" fill="var(--teal)"/>`; if (p[2]) s += `<text x="${x}" y="${y0 - ph - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${p[2].length === 1 ? 'var(--amber)' : INK}">${p[2]}</text>`; });
+    if (o.cap) s += `<text x="${W / 2}" y="14" text-anchor="middle" font-size="13" font-weight="700" fill="${INK}">${o.cap}</text>`; return s + '</svg>'; };
+  X.PES = { N: [[39.6, 2], [2.45, 2], [1.40, 3]], O: [[52.6, 2], [3.12, 2], [1.31, 4]], Na: [[104, 2], [6.84, 2], [3.67, 6], [0.50, 1]], Mg: [[126, 2], [9.07, 2], [5.31, 6], [0.74, 2]], Cl: [[273, 2], [27.3, 2], [20.2, 6], [2.44, 2], [1.25, 5]], F: [[67.2, 2], [3.88, 2], [1.68, 5]] };
+  /* ---- light ---- */
+  X.emSVG = function () { const W = 520, H = 170; let s = so(W, H, 'electromagnetic spectrum');
+    const R = [['gamma', '#9aa6b8'], ['X-ray', '#b19bff'], ['UV', '#7c6cff'], ['visible', 'url(#apxrb)'], ['infrared', '#ff7f86'], ['microwave', '#ffb36b'], ['radio', '#ffcf5a']];
+    s += `<defs><linearGradient id="apxrb" x1="0" x2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset=".25" stop-color="#3b82f6"/><stop offset=".45" stop-color="#22c55e"/><stop offset=".65" stop-color="#eab308"/><stop offset=".85" stop-color="#f97316"/><stop offset="1" stop-color="#ef4444"/></linearGradient></defs>`;
+    R.forEach(([n, c], i) => { const x = 20 + i * 69; s += `<rect x="${x}" y="40" width="68" height="30" fill="${c}"/><text x="${x + 34}" y="88" text-anchor="middle" font-size="11" fill="${INK}">${n}</text>`; });
+    s += `<text x="20" y="28" font-size="11" fill="${M}">short λ, high ν, high energy</text><text x="${W - 20}" y="28" text-anchor="end" font-size="11" fill="${M}">long λ, low ν, low energy</text>`;
+    s += `<text x="${20 + 3 * 69 + 2}" y="104" font-size="10" fill="${M}">400 nm</text><text x="${20 + 4 * 69 - 2}" y="104" text-anchor="end" font-size="10" fill="${M}">700 nm</text>`;
+    const wave = (y, lam, col) => { let d = ''; for (let x = 20; x <= 500; x += 2) d += (d ? 'L' : 'M') + x + ' ' + (y + 12 * Math.sin((x - 20) / lam * 2 * Math.PI)); return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`; };
+    s += wave(130, 24, '#8b5cf6') + wave(155, 70, '#ef4444'); return s + '</svg>'; };
+  X.waveLabelSVG = function () { const W = 460, H = 170; let s = so(W, H, 'wave with lettered parts'); let d = ''; for (let x = 20; x <= 440; x += 2) d += (d ? 'L' : 'M') + x + ' ' + (85 - 45 * Math.sin((x - 20) / 140 * 2 * Math.PI)); s += `<line x1="20" y1="85" x2="440" y2="85" stroke="var(--line2)" stroke-dasharray="4 4"/><path d="${d}" fill="none" stroke="var(--teal)" stroke-width="3"/>`;
+    s += `<line x1="55" y1="30" x2="195" y2="30" stroke="var(--amber)" stroke-width="2"/><line x1="55" y1="24" x2="55" y2="36" stroke="var(--amber)" stroke-width="2"/><line x1="195" y1="24" x2="195" y2="36" stroke="var(--amber)" stroke-width="2"/><circle cx="125" cy="22" r="10" fill="var(--panel2)" stroke="var(--amber)"/><text x="125" y="26" text-anchor="middle" font-size="12" font-weight="700" fill="var(--amber)">A</text>`;
+    s += `<line x1="230" y1="85" x2="230" y2="128" stroke="var(--amber)" stroke-width="2"/><circle cx="246" cy="110" r="10" fill="var(--panel2)" stroke="var(--amber)"/><text x="246" y="114" text-anchor="middle" font-size="12" font-weight="700" fill="var(--amber)">B</text>`;
+    s += `<circle cx="335" cy="140" r="5" fill="var(--amber)"/><circle cx="352" cy="155" r="10" fill="var(--panel2)" stroke="var(--amber)"/><text x="352" y="159" text-anchor="middle" font-size="12" font-weight="700" fill="var(--amber)">C</text>`;
+    return s + '</svg>'; };
+  X.photoSVG = function () { const W = 500, H = 190; let s = so(W, H, 'photoelectric effect');
+    const panel = (x0, col, lab, ejects) => { let h = `<rect x="${x0 + 20}" y="120" width="200" height="30" fill="#9aa6b8"/><text x="${x0 + 120}" y="140" text-anchor="middle" font-size="12" fill="#0c1426" font-weight="700">metal</text>`;
+      for (let k = 0; k < 3; k++) { const x = x0 + 40 + k * 55; h += `<path d="M${x} 20 l10 10 l-10 10 l10 10 l-10 10 l10 10 l-10 10 l10 10" fill="none" stroke="${col}" stroke-width="2.5"/>`; if (ejects) h += `<circle cx="${x + 30}" cy="60" r="5" fill="#6cb8ff"/><line x1="${x + 12}" y1="112" x2="${x + 28}" y2="66" stroke="#6cb8ff" stroke-width="1.5" stroke-dasharray="3 3"/>`; }
+      return h + `<text x="${x0 + 120}" y="175" text-anchor="middle" font-size="12" fill="${INK}">${lab}</text>`; };
+    s += panel(0, '#ef4444', 'bright red light: no electrons', false) + panel(250, '#8b5cf6', 'dim UV: electrons ejected', true); return s + '</svg>'; };
+  X.HLEV = [-13.6, -3.40, -1.51, -0.85, -0.54];
+  X.levelsSVG = function (arrows, o) { o = o || {}; const W = 540, H = 300, Y = e => (e === -13.6 ? 262 : e === -3.40 ? 150 : e === -1.51 ? 98 : e === -0.85 ? 70 : 54); let s = so(W, H, 'hydrogen energy levels');
+    X.HLEV.forEach((e, i) => s += `<line x1="60" y1="${Y(e)}" x2="330" y2="${Y(e)}" stroke="${INK}" stroke-width="2"/><text x="52" y="${Y(e) + 4}" text-anchor="end" font-size="12" fill="${INK}">n = ${i + 1}</text><text x="338" y="${Y(e) + 4}" font-size="10" fill="${M}">${e} eV</text>`);
+    s += `<line x1="60" y1="28" x2="330" y2="28" stroke="var(--line2)" stroke-dasharray="4 4"/><text x="338" y="32" font-size="10" fill="${M}">0 (free)</text>`;
+    (arrows || []).forEach(([a, b, col], k) => { const x = 90 + k * 50, y1 = Y(X.HLEV[a - 1]), y2 = Y(X.HLEV[b - 1]), dn = b < a; s += `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2 + (dn ? -8 : 8)}" stroke="${col || 'var(--amber)'}" stroke-width="3"/><polygon points="${x},${y2} ${x - 6},${y2 + (dn ? -10 : 10)} ${x + 6},${y2 + (dn ? -10 : 10)}" fill="${col || 'var(--amber)'}"/>`; });
+    if (o.clickable) X.HLEV.forEach((e, i) => s += `<rect data-lev="${i + 1}" x="60" y="${Y(e) - 9}" width="270" height="18" fill="transparent" style="cursor:pointer"/>`);
+    if (o.lines !== false) { s += `<rect x="430" y="40" width="70" height="220" fill="#050912"/>`; [[656, '#ef4444'], [486, '#22d3ee'], [434, '#3b82f6'], [410, '#8b5cf6']].forEach(([l, c]) => { const y = 40 + (700 - l) / 300 * 220; s += `<line x1="432" y1="${y}" x2="498" y2="${y}" stroke="${c}" stroke-width="3"/><text x="504" y="${y + 4}" font-size="9" fill="${M}">${l} nm</text>`; }); s += `<text x="465" y="280" text-anchor="middle" font-size="10" fill="${M}">H line spectrum</text>`; }
+    return s + '</svg>'; };
+  /* ---- order clicker: click items in a sequence ---- */
+  X.orderInit = function (pre, items, answer, ctx, sec, reqId, msgs) { const key = 'apx_' + pre, st = ctx.simGet(sec, key, null) || { seq: [] }; const box = document.getElementById(pre + 'box');
+    const draw = () => { box.innerHTML = items.map((it, i) => { const k = st.seq.indexOf(i); return `<button type="button" class="btn" data-o="${i}" style="position:relative;padding:6px;min-width:110px">${it.html}${k >= 0 ? `<span style="position:absolute;top:4px;left:6px;background:var(--amber);color:#0c1426;border-radius:50%;width:22px;height:22px;font-weight:700;display:flex;align-items:center;justify-content:center">${k + 1}</span>` : ''}</button>`; }).join('');
+      box.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.o; st.seq = st.seq.includes(i) ? st.seq.filter(x => x !== i) : st.seq.concat(i); ctx.simSet(sec, key, st); draw(); })); };
+    draw(); if (ctx.S.reqs[sec + '.' + reqId]) X.setFB(pre, true, msgs.ok);
+    document.getElementById(pre + 'chk').addEventListener('click', () => { if (st.seq.length < items.length) return X.setFB(pre, false, 'Number every item first.'); if (st.seq.every((v, k) => v === answer[k])) { X.setFB(pre, true, msgs.ok); ctx.req(sec, reqId); } else X.setFB(pre, false, msgs.no); }); };
+  /* ---- charge tiles ---- */
+  X.tilesInit = function (pre, spec, ctx, sec) { const key = 'apx_' + pre, st = ctx.simGet(sec, key, null) || { c: 1, a: 1 };
+    const tile = (lab, q, col) => `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:${30 * Math.abs(q)}px;height:34px;margin:2px;border-radius:6px;background:${col};color:#0c1426;font-weight:700;font-size:13px">${lab}</span>`;
+    const draw = () => { const box = document.getElementById(pre + 'box'), net = st.c * spec.cq + st.a * spec.aq;
+      box.innerHTML = `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center"><div><div class="row" style="gap:6px"><button class="btn" type="button" data-t="c-">−</button><b>${spec.cat}</b><button class="btn" type="button" data-t="c+">+</button></div><div>${Array.from({ length: st.c }, () => tile(spec.cat, spec.cq, '#b19bff')).join('')}</div></div>
+        <div><div class="row" style="gap:6px"><button class="btn" type="button" data-t="a-">−</button><b>${spec.an}</b><button class="btn" type="button" data-t="a+">+</button></div><div>${Array.from({ length: st.a }, () => tile(spec.an, spec.aq, '#3fcf6a')).join('')}</div></div>
+        <div class="ro">total charge: <b style="color:${net ? 'var(--orange)' : 'var(--teal)'}">${net > 0 ? '+' + net : net}</b></div></div>`;
+      box.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { const t = b.dataset.t, k = t[0]; st[k] = Math.max(1, Math.min(6, st[k] + (t[1] === '+' ? 1 : -1))); ctx.simSet(sec, key, st); draw(); })); };
+    draw(); return { st, check() { const net = st.c * spec.cq + st.a * spec.aq; if (net) return [false, `${spec.name}: the total charge is ${net > 0 ? '+' : ''}${net}. Add tiles until it is 0.`]; const g = (a, b) => b ? g(b, a % b) : a; if (g(st.c, st.a) > 1) return [false, `${spec.name}: neutral, but use the smallest whole-number ratio.`]; if (st.c !== spec.ans[0] || st.a !== spec.ans[1]) return [false, `${spec.name}: check the ratio.`]; return [true, '']; } }; };
+})();
+
+/* APVIZ part 4: particle boxes, draw-the-particles activity, flowcharts, energy diagrams, apparatus, curves */
+(function () {
+  const X = window.APX, INK = 'var(--ink)', M = 'var(--muted)', so = X.so;
+  const C = { H: '#e9eefb', O: '#ff5f5f', C: '#5b6475', N: '#4f7dff', Cl: '#3fcf6a', He: '#b19bff', Ar: '#b19bff', S: '#ffd84a' };
+  const b = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="#0c1426" stroke-width="1"/>`;
+  const ionG = (x, y, r, c, t) => b(x, y, r, c) + `<text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="${r > 9 ? 9 : 7.5}" font-weight="700" fill="#0c1426">${t}</text>`;
+  /* glyph for a species, centered at x,y, scale s */
+  const G = {
+    H2: (x, y) => b(x - 5, y, 6, C.H) + b(x + 5, y, 6, C.H), O2: (x, y) => b(x - 6, y, 7.5, C.O) + b(x + 6, y, 7.5, C.O), N2: (x, y) => b(x - 6, y, 7.5, C.N) + b(x + 6, y, 7.5, C.N), Cl2: (x, y) => b(x - 7, y, 8, C.Cl) + b(x + 7, y, 8, C.Cl),
+    H2O: (x, y) => b(x, y, 8, C.O) + b(x - 8, y + 6, 5, C.H) + b(x + 8, y + 6, 5, C.H), CO2: (x, y) => b(x - 11, y, 7, C.O) + b(x + 11, y, 7, C.O) + b(x, y, 7.5, C.C),
+    CH4: (x, y) => b(x - 8, y - 6, 4.5, C.H) + b(x + 8, y - 6, 4.5, C.H) + b(x - 8, y + 6, 4.5, C.H) + b(x + 8, y + 6, 4.5, C.H) + b(x, y, 7.5, C.C), NH3: (x, y) => b(x - 8, y + 6, 4.5, C.H) + b(x + 8, y + 6, 4.5, C.H) + b(x, y - 9, 4.5, C.H) + b(x, y, 7.5, C.N),
+    HCl: (x, y) => b(x - 6, y, 5, C.H) + b(x + 5, y, 8, C.Cl), He: (x, y) => b(x, y, 6, C.He), Ar: (x, y) => b(x, y, 7, '#9aa6b8'), C6H12O6: (x, y) => `<polygon points="${x - 9},${y - 5} ${x},${y - 10} ${x + 9},${y - 5} ${x + 9},${y + 5} ${x},${y + 10} ${x - 9},${y + 5}" fill="#ffcf5a" stroke="#0c1426"/>`,
+    'Na+': (x, y) => ionG(x, y, 8, '#b19bff', 'Na⁺'), 'K+': (x, y) => ionG(x, y, 9, '#c084fc', 'K⁺'), 'Ag+': (x, y) => ionG(x, y, 8, '#cbd5e1', 'Ag⁺'), 'Ca2+': (x, y) => ionG(x, y, 9, '#f0abfc', 'Ca²⁺'), 'Ba2+': (x, y) => ionG(x, y, 10, '#fbbf24', 'Ba²⁺'), 'Pb2+': (x, y) => ionG(x, y, 10, '#94a3b8', 'Pb²⁺'), 'H+': (x, y) => ionG(x, y, 6, '#e9eefb', 'H⁺'),
+    'Cl-': (x, y) => ionG(x, y, 10, '#3fcf6a', 'Cl⁻'), 'I-': (x, y) => ionG(x, y, 11, '#a070ff', 'I⁻'), 'NO3-': (x, y) => ionG(x, y, 10, '#60a5fa', 'NO₃⁻'), 'OH-': (x, y) => ionG(x, y, 8, '#ff9f5a', 'OH⁻'), 'SO4 2-': (x, y) => ionG(x, y, 11, '#facc15', 'SO₄²⁻'),
+    HA: (x, y) => b(x - 4, y, 9, '#f59e0b') + b(x + 8, y - 5, 5, C.H), 'A-': (x, y) => ionG(x, y, 9, '#f59e0b', 'A⁻'), 'H3O+': (x, y) => ionG(x, y, 9, '#fca5a5', 'H₃O⁺'), 'NH4+': (x, y) => ionG(x, y, 9, '#93c5fd', 'NH₄⁺'), 'F-': (x, y) => ionG(x, y, 8, '#bef264', 'F⁻'),
+    Zn: (x, y) => ionG(x, y, 10, '#a1a1aa', 'Zn'), 'Zn2+': (x, y) => ionG(x, y, 9, '#d4d4d8', 'Zn²⁺'), Cu: (x, y) => ionG(x, y, 10, '#d97706', 'Cu'), Ag: (x, y) => ionG(x, y, 9, '#e5e7eb', 'Ag'), 'Cu2+': (x, y) => ionG(x, y, 9, '#38bdf8', 'Cu²⁺'), BaSO4: (x, y) => [[-7, -5], [7, -5], [-7, 7], [7, 7]].map(([dx, dy], i) => b(x + dx, y + dy, 8, i % 3 === 0 ? '#fbbf24' : '#facc15')).join(''),
+    A: (x, y) => ionG(x, y, 8, '#ff7f86', 'A'), B: (x, y) => ionG(x, y, 8, '#6cb8ff', 'B'), AB: (x, y) => ionG(x - 7, y, 8, '#ff7f86', 'A') + ionG(x + 7, y, 8, '#6cb8ff', 'B'),
+    NO2: (x, y) => b(x - 9, y + 4, 5.5, C.O) + b(x + 9, y + 4, 5.5, C.O) + b(x, y - 2, 6.5, '#b45309'), N2O4: (x, y) => b(x - 7, y, 6.5, '#b45309') + b(x + 7, y, 6.5, '#b45309') + b(x - 14, y - 9, 5, C.O) + b(x - 14, y + 9, 5, C.O) + b(x + 14, y - 9, 5, C.O) + b(x + 14, y + 9, 5, C.O),
+    AgCl: (x, y) => [[-7, -5], [7, -5], [-7, 7], [7, 7]].map(([dx, dy], i) => b(x + dx, y + dy, i % 3 === 0 ? 6 : 8, i % 3 === 0 ? '#cbd5e1' : '#3fcf6a')).join(''),
+    PbI2: (x, y) => [[-8, -6], [8, -6], [0, 7]].map(([dx, dy], i) => b(x + dx, y + dy, i === 2 ? 7 : 8, i === 2 ? '#94a3b8' : '#facc15')).join('')
+  };
+  X.G = G;
+  X.sub = t => String(t).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
+  X.glyph = (sp, x, y, k) => { const g = (G[sp] || (() => b(x, y, 6, '#9aa6b8')))(x, y); return k && k !== 1 ? `<g transform="translate(${x} ${y}) scale(${k}) translate(${-x} ${-y})">${g}</g>` : g; };
+  const LBL = { 'Na+': 'Na⁺', 'Cl-': 'Cl⁻', 'Ca2+': 'Ca²⁺', 'K+': 'K⁺', 'Ag+': 'Ag⁺', 'NO3-': 'NO₃⁻', 'OH-': 'OH⁻', 'H+': 'H⁺', 'Ba2+': 'Ba²⁺', 'Pb2+': 'Pb²⁺', 'I-': 'I⁻', 'SO4 2-': 'SO₄²⁻', 'A-': 'A⁻', 'H3O+': 'H₃O⁺', 'NH4+': 'NH₄⁺', 'F-': 'F⁻', 'Zn2+': 'Zn²⁺', 'Cu2+': 'Cu²⁺', HA: 'HA', C6H12O6: 'sugar', NO2: 'NO₂', N2O4: 'N₂O₄' };
+  X.spName = sp => LBL[sp] || X.sub(sp);
+  /* deterministic scatter */
+  function scatter(n, W, H, pad, seed) { let k = seed || 7; const r = () => (k = (k * 9301 + 49297) % 233280) / 233280; const P = []; let tries = 0;
+    while (P.length < n && tries < 8000) { tries++; const x = pad + r() * (W - 2 * pad), y = pad + r() * (H - 2 * pad); const md = Math.max(18, 44 - Math.floor(tries / 300) * 2); if (P.every(([u, v]) => Math.hypot(u - x, v - y) > md)) P.push([x, y]); } while (P.length < n) P.push([pad + r() * (W - 2 * pad), pad + r() * (H - 2 * pad)]); return P; }
+  /* particle box: counts {sp:n}, o:{w,h,water,cap,seed,label} */
+  X.box = function (counts, o) { o = o || {}; const W = o.w || 200, H = o.h || 160, list = []; Object.entries(counts).forEach(([sp, n]) => { for (let i = 0; i < n; i++) list.push(sp); });
+    const pos = scatter(list.length, W - 8, H - 30, 22, o.seed || list.length * 13 + 5); let s = so(W, H, o.label || 'particle diagram') + `<rect x="4" y="4" width="${W - 8}" height="${H - 28}" rx="6" fill="${o.water ? '#1e3a8a' : 'var(--bg2)'}" fill-opacity="${o.water ? .35 : 1}" stroke="${INK}" stroke-width="1.5"/>`;
+    const k = o.k || (list.length > 10 ? 1.2 : 1.45); list.forEach((sp, i) => s += X.glyph(sp, pos[i][0] + 4, pos[i][1] + 4, k));
+    if (o.cap) s += `<text x="${W / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${INK}">${o.cap}</text>`; return s + '</svg>'; };
+  X.arrowBetween = (t) => `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--amber);font-size:1.6rem">→${t ? `<span style="font-size:.75rem;color:var(--muted)">${t}</span>` : ''}</div>`;
+  X.reaction = (before, after, o) => `<div style="display:grid;grid-template-columns:1fr 50px 1fr;gap:4px;align-items:center">${X.box(before, Object.assign({ cap: 'before' }, o || {}))}${X.arrowBetween()}${X.box(after, Object.assign({ cap: 'after', seed: 99 }, o || {}))}</div>`;
+  /* interactive: draw particles. spec {pre, palette:[sp...], want(counts)->[ok,msg], w,h, water, given(counts shown as fixed? no)} */
+  X.drawBoxInit = function (spec, ctx, sec, onOK) { const key = 'apx_' + spec.pre, st = ctx.simGet(sec, key, null) || { p: [], sel: spec.palette[0], ok: false }; const W = spec.w || 300, H = spec.h || 190;
+    function draw() { let s = so(W, H, 'click to add particles') + `<rect id="${spec.pre}bg" x="4" y="4" width="${W - 8}" height="${H - 8}" rx="8" fill="${spec.water ? '#1e3a8a' : 'var(--bg2)'}" fill-opacity="${spec.water ? .35 : 1}" stroke="${INK}" stroke-width="1.5" style="cursor:crosshair"/>`;
+      st.p.forEach(([sp, x, y], i) => s += `<g data-rm="${i}" style="cursor:pointer">${X.glyph(sp, x, y, 1.5)}</g>`);
+      const box = document.getElementById(spec.pre + 'svg'); box.innerHTML = (s + '</svg>');
+      const counts = {}; st.p.forEach(([sp]) => counts[sp] = (counts[sp] || 0) + 1);
+      document.getElementById(spec.pre + 'pal').innerHTML = spec.palette.map(sp => `<button type="button" class="btn${st.sel === sp ? ' primary' : ''}" data-sp="${sp}" style="padding:4px 8px;display:inline-flex;align-items:center;gap:6px">${so(36, 30, sp).replace('max-width:36px', 'max-width:36px;width:36px;display:inline')}${X.glyph(sp, 18, 15)}</svg>${X.spName(sp)} <b>${counts[sp] || 0}</b></button>`).join('') + `<button type="button" class="btn" data-clr="1">Clear</button>`;
+      const svg = box.querySelector('svg'); const bg = document.getElementById(spec.pre + 'bg');
+      bg.addEventListener('click', e => { if (st.ok) return; const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const q = pt.matrixTransform(svg.getScreenCTM().inverse()); st.p.push([st.sel, Math.round(q.x), Math.round(q.y)]); ctx.simSet(sec, key, st); draw(); });
+      box.querySelectorAll('[data-rm]').forEach(g => g.addEventListener('click', () => { if (st.ok) return; st.p.splice(+g.dataset.rm, 1); ctx.simSet(sec, key, st); draw(); }));
+      document.getElementById(spec.pre + 'pal').querySelectorAll('[data-sp]').forEach(bt => bt.addEventListener('click', () => { st.sel = bt.dataset.sp; ctx.simSet(sec, key, st); draw(); }));
+      document.getElementById(spec.pre + 'pal').querySelector('[data-clr]').addEventListener('click', () => { if (st.ok) return; st.p = []; ctx.simSet(sec, key, st); draw(); }); }
+    draw();
+    return { st, add(sp, x, y) { st.p.push([sp, x, y]); draw(); }, check() { const counts = {}; st.p.forEach(([sp]) => counts[sp] = (counts[sp] || 0) + 1); const r = spec.want(counts); if (r[0]) { st.ok = true; ctx.simSet(sec, key, st); } return r; } };
+  };
+  X.drawBoxHTML = pre => `<div class="row" id="${pre}pal" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"></div><div class="fig" id="${pre}svg"></div><p class="muted" style="font-size:.82rem;margin:4px 0">Pick a particle, then click in the box to add it. Click a particle to remove it.</p>`;
+  /* flowchart: nodes [label], edges labels between consecutive nodes; blanks: edge label replaced with letter */
+  X.flow = function (nodes, edges, o) { o = o || {}; const W = o.w || 520, nW = o.nw || 110, H = o.h || (o.back ? 140 : 100), gap = (W - 20 - nodes.length * nW) / Math.max(1, nodes.length - 1); let s = so(W, H, 'flowchart');
+    nodes.forEach((n, i) => { const x = 10 + i * (nW + gap); s += `<rect x="${x}" y="30" width="${nW}" height="40" rx="9" fill="var(--panel2)" stroke="var(--sky)" stroke-width="1.6"/><text x="${x + nW / 2}" y="55" text-anchor="middle" font-size="13" font-weight="700" fill="${INK}">${n}</text>`;
+      if (i < nodes.length - 1) { const x1 = x + nW + 4, x2 = x + nW + gap - 4; s += `<line x1="${x1}" y1="44" x2="${x2 - 6}" y2="44" stroke="var(--amber)" stroke-width="2.2"/><polygon points="${x2},44 ${x2 - 8},39 ${x2 - 8},49" fill="var(--amber)"/><text x="${(x1 + x2) / 2}" y="24" text-anchor="middle" font-size="12" font-weight="700" fill="var(--amber)">${edges[i] || ''}</text>`;
+        if (o.back) { s += `<line x1="${x2}" y1="58" x2="${x1 + 6}" y2="58" stroke="var(--sky)" stroke-width="2"/><polygon points="${x1},58 ${x1 + 8},53 ${x1 + 8},63" fill="var(--sky)"/><text x="${(x1 + x2) / 2}" y="${96}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--sky)">${o.back[i] || ''}</text>`; } } });
+    return s + '</svg>'; };
+  /* energy diagram: r,p,peak in 0..1 (fraction of height); labels: {reactants,products,ea,dh} text or letters; cat: catalyst dashed peak */
+  X.energyDiagram = function (o) { const W = o.w || 420, H = o.h || 250, x0 = 50, y0 = 20, h = 190, Y = f => y0 + h - f * h; let s = so(W, H, 'energy diagram');
+    s += `<line x1="${x0}" y1="${y0}" x2="${x0}" y2="${y0 + h}" stroke="${INK}"/><line x1="${x0}" y1="${y0 + h}" x2="${W - 10}" y2="${y0 + h}" stroke="${INK}"/><text x="18" y="${y0 + h / 2}" text-anchor="middle" font-size="12" fill="${M}" transform="rotate(-90 18 ${y0 + h / 2})">energy</text><text x="${(x0 + W) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${M}">reaction progress →</text>`;
+    const r = Y(o.r), p = Y(o.p), pk = Y(o.peak), xr = x0 + 20, xa = x0 + 100, xm = (x0 + W) / 2, xb = W - 130, xp = W - 30;
+    s += `<path d="M${xr} ${r} H${xa} C${xa + 40} ${r} ${xm - 40} ${pk} ${xm} ${pk} C${xm + 40} ${pk} ${xb - 40} ${p} ${xb} ${p} H${xp}" fill="none" stroke="var(--teal)" stroke-width="3"/>`;
+    if (o.cat) { const pc = Y(o.cat); s += `<path d="M${xa} ${r} C${xa + 40} ${r} ${xm - 40} ${pc} ${xm} ${pc} C${xm + 40} ${pc} ${xb - 40} ${p} ${xb} ${p}" fill="none" stroke="var(--violet)" stroke-width="2.4" stroke-dasharray="6 4"/>`; }
+    const L = o.labels || {}, tag = (x, y, t) => t.length === 1 ? `<circle cx="${x}" cy="${y}" r="11" fill="var(--panel2)" stroke="var(--amber)" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--amber)">${t}</text>` : `<text x="${x}" y="${y + 4}" font-size="11.5" fill="var(--amber)">${t}</text>`;
+    if (L.reactants) s += tag(xr + 30, r - 14, L.reactants); if (L.products) s += tag(xb + 40, p - 14, L.products);
+    if (L.ea) { s += `<line x1="${xm - 60}" y1="${r}" x2="${xm - 60}" y2="${pk}" stroke="var(--amber)" stroke-width="1.8" stroke-dasharray="3 3"/><line x1="${xa}" y1="${r}" x2="${xm - 60}" y2="${r}" stroke="var(--line2)" stroke-dasharray="3 3"/>` + (L.ea.length === 1 ? tag(xm - 60, (r + pk) / 2, L.ea) : `<text x="${xm - 66}" y="${(r + pk) / 2 + 4}" text-anchor="end" font-size="12" font-weight="700" fill="var(--amber)">${L.ea}</text>`); }
+    if (L.dh) { s += `<line x1="${xp - 20}" y1="${r}" x2="${xp - 20}" y2="${p}" stroke="var(--amber)" stroke-width="1.8" stroke-dasharray="3 3"/><line x1="${xa}" y1="${r}" x2="${xp - 20}" y2="${r}" stroke="var(--line2)" stroke-dasharray="3 3"/>` + (L.dh.length === 1 ? tag(xp - 20, (r + p) / 2, L.dh) : `<text x="${xp - 26}" y="${(r + p) / 2 + 4}" text-anchor="end" font-size="12" font-weight="700" fill="var(--amber)">${L.dh}</text>`); }
+    if (L.ts) s += tag(xm + (L.ts.length === 1 ? 0 : 6), pk - 14, L.ts);
+    if (o.cap) s += `<text x="${(x0 + W) / 2}" y="14" text-anchor="middle" font-size="13" font-weight="700" fill="${INK}">${o.cap}</text>`; return s + '</svg>'; };
+  /* heating curve of water with optional letters per segment */
+  X.heatCurve = function (o) { o = o || {}; const W = o.w || 460, H = o.h || 250; let s = so(W, H, 'heating curve of water') + `<line x1="50" y1="20" x2="50" y2="210" stroke="${INK}"/><line x1="50" y1="210" x2="${W - 10}" y2="210" stroke="${INK}"/>`;
+    const P = [[60, 195], [110, 160], [190, 160], [250, 90], [390, 90], [440, 50]]; s += `<polyline points="${P.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--red)" stroke-width="3"/>`;
+    s += `<text x="44" y="164" text-anchor="end" font-size="11" fill="${M}">0 °C</text><text x="44" y="94" text-anchor="end" font-size="11" fill="${M}">100 °C</text><line x1="46" y1="160" x2="54" y2="160" stroke="${INK}"/><line x1="46" y1="90" x2="54" y2="90" stroke="${INK}"/><text x="${W / 2}" y="${H - 14}" text-anchor="middle" font-size="12" fill="${M}">heat added →</text><text x="56" y="14" font-size="12" fill="${M}">temperature ↑</text>`;
+    const seg = [[85, 178], [150, 150], [220, 125], [320, 80], [415, 70]], lab = o.labels || ['ice warms', 'melting', 'water warms', 'boiling', 'steam warms'];
+    seg.forEach(([x, y], i) => s += lab[i].length === 1 ? `<circle cx="${x}" cy="${y - 8}" r="11" fill="var(--panel2)" stroke="var(--amber)" stroke-width="2"/><text x="${x}" y="${y - 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--amber)">${lab[i]}</text>` : `<text x="${x}" y="${y - 6}" text-anchor="middle" font-size="10.5" fill="var(--amber)">${lab[i]}</text>`);
+    return s + '</svg>'; };
+  /* Maxwell-Boltzmann curves: list of [scale, color, label] (higher scale = faster/hotter) */
+  X.mbCurves = function (list, o) { o = o || {}; const W = o.w || 440, H = o.h || 230, x0 = 40, w = W - 60, h = 170, y0 = 190; let s = so(W, H, 'speed distribution curves') + `<line x1="${x0}" y1="20" x2="${x0}" y2="${y0}" stroke="${INK}"/><line x1="${x0}" y1="${y0}" x2="${x0 + w}" y2="${y0}" stroke="${INK}"/>`;
+    list.forEach(([a, col, lab]) => { let d = ''; let peak = [0, 0]; for (let i = 0; i <= 200; i++) { const v = i / 200 * 3, f = v * v * Math.exp(-v * v / (a * a)) / (a * a * a), x = x0 + v / 3 * w, y = y0 - f * h * 1.25; if (y < (peak[1] || 999)) peak = [x, y]; d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1); }
+      s += `<path d="${d}" fill="none" stroke="${col}" stroke-width="3"/>` + (lab ? (lab.length === 1 ? `<circle cx="${peak[0] + 14}" cy="${peak[1] - 10}" r="11" fill="var(--panel2)" stroke="${col}" stroke-width="2"/><text x="${peak[0] + 14}" y="${peak[1] - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${col}">${lab}</text>` : `<text x="${peak[0] + 8}" y="${peak[1] - 8}" font-size="12" font-weight="700" fill="${col}">${lab}</text>`) : ''); });
+    s += `<text x="${x0 + w / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${M}">molecular speed →</text><text x="16" y="110" text-anchor="middle" font-size="12" fill="${M}" transform="rotate(-90 16 110)">number of molecules</text>`; return s + '</svg>'; };
+  /* lettered tag helper */
+  X.tag = (x, y, t) => `<circle cx="${x}" cy="${y}" r="11" fill="var(--panel2)" stroke="var(--amber)" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--amber)">${t}</text>`;
+  /* titration apparatus with optional letter tags */
+  X.titrationSVG = function (tags, pink) { const W = 300, H = 300; let s = so(W, H, 'titration setup');
+    s += `<rect x="135" y="10" width="20" height="170" rx="3" fill="#bfdbfe" fill-opacity=".25" stroke="${INK}" stroke-width="1.5"/><rect x="137" y="60" width="16" height="118" fill="#93c5fd" fill-opacity=".55"/>`; for (let i = 0; i < 8; i++) s += `<line x1="135" y1="${20 + i * 20}" x2="143" y2="${20 + i * 20}" stroke="${INK}"/>`;
+    s += `<path d="M140 180 L140 196 L150 196 L150 180" fill="#bfdbfe" stroke="${INK}"/><rect x="128" y="186" width="34" height="6" fill="#64748b"/><line x1="145" y1="200" x2="145" y2="212" stroke="#93c5fd" stroke-width="2" stroke-dasharray="2 3"/>`;
+    s += `<path d="M128 220 L128 236 L100 284 L190 284 L162 236 L162 220 Z" fill="${pink ? '#f9a8d4' : '#e2e8f0'}" fill-opacity="${pink ? .7 : .25}" stroke="${INK}" stroke-width="1.5"/><path d="M108 270 L182 270 L190 284 L100 284 Z" fill="${pink ? '#f472b6' : '#cbd5e1'}" fill-opacity=".6"/>`;
+    s += `<line x1="60" y1="40" x2="60" y2="290" stroke="#64748b" stroke-width="4"/><rect x="40" y="288" width="140" height="6" fill="#64748b"/><line x1="60" y1="80" x2="135" y2="80" stroke="#64748b" stroke-width="3"/>`;
+    const T = { burette: [190, 40], titrant: [190, 110], stopcock: [190, 190], flask: [215, 240], analyte: [215, 275] };
+    Object.entries(tags || {}).forEach(([k, t]) => { const [x, y] = T[k]; s += `<line x1="${x - 14}" y1="${y}" x2="${k === 'flask' || k === 'analyte' ? 170 : 158}" y2="${y}" stroke="var(--amber)" stroke-width="1.4"/>` + (t.length === 1 ? X.tag(x, y, t) : `<text x="${x - 10}" y="${y + 4}" font-size="12" fill="var(--amber)">${t}</text>`); });
+    return s + '</svg>'; };
+  X.titrationCurve = function (o) { o = o || {}; const W = 400, H = 230, x0 = 46, w = 330, y0 = 190, h = 170, Y = pH => y0 - pH / 14 * h; let s = so(W, H, 'titration curve') + `<line x1="${x0}" y1="${y0 - h}" x2="${x0}" y2="${y0}" stroke="${INK}"/><line x1="${x0}" y1="${y0}" x2="${x0 + w}" y2="${y0}" stroke="${INK}"/>`;
+    let d = ''; for (let i = 0; i <= 200; i++) { const v = i / 200 * 2, pH = 7 + 6 * Math.tanh((v - 1) * 9) * (Math.abs(v - 1) > 0.02 ? 1 : 1) ; d += (d ? 'L' : 'M') + (x0 + v / 2 * w).toFixed(1) + ' ' + Y(Math.max(1, Math.min(13, pH))).toFixed(1); }
+    s += `<path d="${d}" fill="none" stroke="var(--teal)" stroke-width="3"/><line x1="${x0 + w / 2}" y1="${y0}" x2="${x0 + w / 2}" y2="${Y(7)}" stroke="var(--amber)" stroke-dasharray="4 4"/>${o.tags ? X.tag(x0 + w / 2 + 16, Y(7), 'A') : `<text x="${x0 + w / 2 + 6}" y="${Y(7) + 4}" font-size="11" fill="var(--amber)">equivalence point</text>`}`;
+    [0, 7, 14].forEach(v => s += `<text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="${M}">${v}</text>`); s += `<text x="${x0 + w / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${M}">volume of NaOH added →</text><text x="14" y="${y0 - h / 2}" text-anchor="middle" font-size="12" fill="${M}" transform="rotate(-90 14 ${y0 - h / 2})">pH</text>`; return s + '</svg>'; };
+  X.calorimeterSVG = function (tags) { const W = 370, H = 250; let s = so(W, H, 'coffee-cup calorimeter');
+    s += `<path d="M80 70 L95 220 L205 220 L220 70 Z" fill="#f8fafc" fill-opacity=".12" stroke="${INK}" stroke-width="2"/><path d="M90 80 L102 212 L198 212 L210 80 Z" fill="#f8fafc" fill-opacity=".1" stroke="${INK}" stroke-dasharray="4 3"/><path d="M96 130 L104 205 L196 205 L204 130 Z" fill="#60a5fa" fill-opacity=".5"/>`;
+    s += `<rect x="70" y="58" width="160" height="14" rx="3" fill="#94a3b8"/><rect x="138" y="10" width="8" height="160" rx="4" fill="#e2e8f0"/><circle cx="142" cy="172" r="7" fill="#ef4444"/><line x1="170" y1="20" x2="170" y2="190" stroke="#cbd5e1" stroke-width="3"/><path d="M160 190 h20" stroke="#cbd5e1" stroke-width="3"/>`;
+    const T = { thermo: [250, 30], lid: [250, 64], water: [250, 160], cups: [250, 110], stir: [250, 200] }, tip = { thermo: [146, 30], lid: [230, 64], water: [200, 160], cups: [212, 110], stir: [180, 190] };
+    Object.entries(tags || {}).forEach(([k, t]) => { const [x, y] = T[k], [u, v] = tip[k]; s += `<line x1="${x - 12}" y1="${y}" x2="${u}" y2="${v}" stroke="var(--amber)" stroke-width="1.4"/>` + (t.length === 1 ? X.tag(x, y, t) : `<text x="${x - 8}" y="${y + 4}" font-size="11" fill="var(--amber)">${t}</text>`); });
+    return s + '</svg>'; };
+  X.massSpecSVG = function (tags) { const W = 520, H = 210; let s = so(W, H, 'mass spectrometer');
+    s += `<rect x="20" y="80" width="70" height="50" rx="6" fill="var(--panel2)" stroke="${INK}"/><rect x="110" y="88" width="16" height="34" fill="#64748b"/><rect x="132" y="88" width="16" height="34" fill="#64748b"/><path d="M180 70 h120 a40 40 0 0 1 40 40 v20" fill="none" stroke="var(--line2)" stroke-width="44" opacity=".35"/><rect x="250" y="40" width="70" height="20" fill="#ef4444" fill-opacity=".6"/><rect x="250" y="150" width="70" height="20" fill="#3b82f6" fill-opacity=".6"/><text x="285" y="54" text-anchor="middle" font-size="10" fill="#fff">N</text><text x="285" y="164" text-anchor="middle" font-size="10" fill="#fff">S</text><rect x="390" y="120" width="90" height="60" rx="6" fill="var(--panel2)" stroke="${INK}"/>`;
+    s += `<path d="M150 105 H230 Q300 105 330 150 L360 175" fill="none" stroke="#ffcf5a" stroke-width="2.5"/><path d="M150 105 H230 Q320 105 360 130 L400 140" fill="none" stroke="#b19bff" stroke-width="2.5"/><text x="365" y="190" font-size="10" fill="#ffcf5a">light ions bend more</text><text x="405" y="136" font-size="10" fill="#b19bff">heavy</text>`;
+    const T = [[55, 72, 'A', '1. vaporize + ionize'], [129, 146, 'B', '2. accelerate'], [285, 30, 'C', '3. deflect (magnet)'], [435, 112, 'D', '4. detect']];
+    T.forEach(([x, y, l, t]) => s += tags ? X.tag(x, y, l) : `<text x="${x}" y="${y}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--amber)">${t}</text>`); return s + '</svg>'; };
+  X.beaker = function (counts, o) { o = o || {}; const W = o.w || 150, H = o.h || 190, lvl = o.level || 0.6; let s = so(W, H, 'beaker');
+    const top = 20, bot = H - 32, ly = bot - (bot - top) * lvl; s += `<path d="M20 ${top} L20 ${bot} Q20 ${bot + 8} 28 ${bot + 8} L${W - 28} ${bot + 8} Q${W - 20} ${bot + 8} ${W - 20} ${bot} L${W - 20} ${top}" fill="none" stroke="${INK}" stroke-width="2"/><rect x="22" y="${ly}" width="${W - 44}" height="${bot + 6 - ly}" fill="#60a5fa" fill-opacity=".3"/>`;
+    const list = []; Object.entries(counts || {}).forEach(([sp, n]) => { for (let i = 0; i < n; i++) list.push(sp); }); const pos = scatter(list.length, W - 60, bot - ly - 6, 10, o.seed || 31);
+    list.forEach((sp, i) => s += X.glyph(sp, pos[i][0] + 30, pos[i][1] + ly + 2, o.k || 1.25)); if (o.cap) s += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${INK}">${o.cap}</text>`; return s + '</svg>'; };
+  X.bars = function (data, o) { o = o || {}; const W = o.w || 420, H = o.h || 220, max = o.max || Math.max(...data.map(d => Math.abs(d[1]))), bw = (W - 60) / data.length; let s = so(W, H, o.label || 'bar chart') + `<line x1="40" y1="${H - 40}" x2="${W - 10}" y2="${H - 40}" stroke="${INK}"/>`;
+    data.forEach(([l, v, c], i) => { const h = v / max * (H - 80), x = 46 + i * bw; s += `<rect x="${x}" y="${H - 40 - h}" width="${bw - 12}" height="${h}" fill="${c || 'var(--teal)'}"/><text x="${x + (bw - 12) / 2}" y="${H - 44 - h}" text-anchor="middle" font-size="11" fill="${INK}">${o.fmt ? o.fmt(v) : v}</text><text x="${x + (bw - 12) / 2}" y="${H - 24}" text-anchor="middle" font-size="11" fill="${INK}">${l}</text>`; });
+    if (o.cap) s += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${M}">${o.cap}</text>`; return s + '</svg>'; };
+
+  X.pie = function (parts, o) { o = o || {}; const W = o.w || 220, H = o.h || 200, cx = 80, cy = 90, R = 66; let s = so(W, H, o.label || 'pie chart'), a = -Math.PI / 2; const tot = parts.reduce((t, p) => t + p[1], 0);
+    parts.forEach(([l, v, c], i) => { const da = v / tot * 2 * Math.PI, a2 = a + da, big = da > Math.PI ? 1 : 0; s += da >= 2 * Math.PI - 1e-6 ? `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${c}"/>` : `<path d="M${cx} ${cy} L${(cx + R * Math.cos(a)).toFixed(1)} ${(cy + R * Math.sin(a)).toFixed(1)} A${R} ${R} 0 ${big} 1 ${(cx + R * Math.cos(a2)).toFixed(1)} ${(cy + R * Math.sin(a2)).toFixed(1)} Z" fill="${c}" stroke="#0c1426"/>`;
+      s += `<rect x="158" y="${40 + i * 24}" width="12" height="12" fill="${c}"/><text x="174" y="${50 + i * 24}" font-size="12" fill="${INK}">${l}${o.hide ? '' : ' ' + v.toFixed(1) + '%'}</text>`; a = a2; });
+    if (o.cap) s += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${INK}">${o.cap}</text>`; return s + '</svg>'; };
+  X.msSpec = function (peaks, o) { o = o || {}; const W = o.w || 300, H = o.h || 200, lo = o.lo || Math.min(...peaks.map(p => p[0])) - 2, hi = o.hi || Math.max(...peaks.map(p => p[0])) + 2, x0 = 40, w = W - 56, y0 = H - 40, h = H - 70, X_ = m => x0 + (m - lo) / (hi - lo) * w;
+    let s = so(W, H, 'mass spectrum') + `<line x1="${x0}" y1="${y0 - h}" x2="${x0}" y2="${y0}" stroke="${INK}"/><line x1="${x0}" y1="${y0}" x2="${x0 + w}" y2="${y0}" stroke="${INK}"/>`;
+    for (let m = Math.ceil(lo); m <= hi; m++) s += `<line x1="${X_(m)}" y1="${y0}" x2="${X_(m)}" y2="${y0 + 4}" stroke="${INK}"/>` + ((hi - lo) <= 12 || m % 2 === 0 ? `<text x="${X_(m)}" y="${y0 + 16}" text-anchor="middle" font-size="10" fill="${M}">${m}</text>` : '');
+    peaks.forEach(([m, a]) => s += `<rect x="${X_(m) - 4}" y="${y0 - a / 100 * h}" width="8" height="${a / 100 * h}" fill="var(--sky)"/>` + (o.noVal ? '' : `<text x="${X_(m)}" y="${y0 - a / 100 * h - 5}" text-anchor="middle" font-size="10.5" fill="${INK}">${a}%</text>`));
+    if (o.avg) s += `<line x1="${X_(o.avg)}" y1="${y0 - h}" x2="${X_(o.avg)}" y2="${y0}" stroke="var(--amber)" stroke-dasharray="4 3" stroke-width="2"/><text x="${X_(o.avg)}" y="${y0 - h - 4}" text-anchor="middle" font-size="11" fill="var(--amber)">average ${o.avg}</text>`;
+    s += `<text x="${x0 + w / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${M}">${o.cap || 'mass (m/z)'}</text><text x="14" y="${y0 - h / 2}" text-anchor="middle" font-size="11" fill="${M}" transform="rotate(-90 14 ${y0 - h / 2})">abundance</text>`; return s + '</svg>'; };
+  X.grid = (arr, min) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(${min || 220}px,1fr));gap:8px;align-items:center">${arr.join('')}</div>`;
+  X.note = t => `<p class="muted" style="margin:6px 4px 0;font-size:.85rem">${t}</p>`;
+
+  /* gas container with moving particles: o {n, vol(0-1 of height), speed, w, h, cap, piston, mix:[[sp,n,color]], gauge, tags, big, cluster} */
+  X.gasBox = function (o) { o = o || {}; const W = o.w || 200, H = o.h || 200, top = 20 + (H - 60) * (1 - (o.vol || 1)), bot = H - 32; let s = so(W, H, o.cap || 'gas') + '<defs><marker id="apxah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#94a3b8"/></marker></defs>'; let k = o.seed || 17; const r = () => (k = (k * 9301 + 49297) % 233280) / 233280;
+    s += `<rect x="14" y="${o.piston ? 10 : top}" width="${W - 28}" height="${bot - (o.piston ? 10 : top)}" fill="var(--bg2)" stroke="${INK}" stroke-width="2" rx="4"/>`;
+    if (o.piston) s += `<rect x="16" y="${top - 10}" width="${W - 32}" height="10" fill="#64748b"/><rect x="${W / 2 - 4}" y="6" width="8" height="${top - 14}" fill="#64748b"/>`;
+    const list = o.mix || [['', o.n || 8, o.color || '#6cb8ff']]; const P = []; list.forEach(([sp, n, col, rad]) => { for (let i = 0; i < n; i++) P.push([col, rad || o.big || 6]); });
+    const pts = []; P.forEach(([col, rad], i) => { let x, y, t = 0; do { x = 22 + rad + r() * (W - 44 - 2 * rad); y = top + 8 + rad + r() * (bot - top - 16 - 2 * rad); if (o.cluster && i % 3) { const q = pts[pts.length - 1]; if (q) { x = q[0] + (r() - .5) * 26; y = q[1] + (r() - .5) * 26; } } t++; } while (t < 200 && pts.some(([u, v, rr]) => Math.hypot(u - x, v - y) < rr + rad + (o.cluster ? 2 : 8))); pts.push([x, y, rad]);
+      const a = r() * 6.283, L = (o.speed || 1) * (10 + r() * 10); if (!o.still) s += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + L * Math.cos(a)).toFixed(1)}" y2="${(y + L * Math.sin(a)).toFixed(1)}" stroke="${col}" stroke-opacity=".7" stroke-width="1.6" marker-end="url(#apxah)"/>`;
+      s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad}" fill="${col}" stroke="#0c1426"/>`; });
+    if (o.flame) s += `<path d="M${W / 2 - 14} ${H - 26} q14 -26 28 0 q-14 -10 -28 0" fill="#f97316"/>`;
+    if (o.ice) s += `<text x="${W / 2}" y="${H - 14}" text-anchor="middle" font-size="12" fill="#93c5fd">❄ cold</text>`;
+    if (o.cap) s += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="${INK}">${o.cap}</text>`; return s + '</svg>'; };
+  /* generic level diagram: levels [[label, value, color]], arrows [[fromIdx,toIdx,label]] */
+  X.levels = function (lv, arrows, o) { o = o || {}; const W = o.w || 420, H = o.h || 260, vals = lv.map(l => l[1]), lo = Math.min(...vals), hi = Math.max(...vals), Y = v => 30 + (hi - v) / ((hi - lo) || 1) * (H - 70); let s = so(W, H, 'energy levels');
+    s += `<line x1="30" y1="16" x2="30" y2="${H - 30}" stroke="${INK}"/><text x="16" y="${H / 2}" text-anchor="middle" font-size="12" fill="${M}" transform="rotate(-90 16 ${H / 2})">${o.ylab || 'enthalpy'}</text>`;
+    lv.forEach(([l, v, c, x0], i) => { const x = x0 != null ? x0 : 50 + i * ((W - 80) / lv.length); s += `<line x1="${x}" y1="${Y(v)}" x2="${x + (o.lw || 130)}" y2="${Y(v)}" stroke="${c || 'var(--teal)'}" stroke-width="3"/><text x="${x + (o.lw || 130) / 2}" y="${Y(v) - 6}" text-anchor="middle" font-size="12" fill="${INK}">${l}</text>`; lv[i].X = x; });
+    (arrows || []).forEach(([a, b, l, dx]) => { const x = (lv[a].X + (o.lw || 130) / 2 + lv[b].X + (o.lw || 130) / 2) / 2 + (dx || 0), y1 = Y(lv[a][1]), y2 = Y(lv[b][1]), up = y2 < y1, col = up ? '#ff7f86' : '#6cb8ff'; s += `<line x1="${x}" y1="${y1 + (up ? -2 : 2)}" x2="${x}" y2="${y2 + (up ? 8 : -8)}" stroke="${col}" stroke-width="2.4"/><polygon points="${x},${y2} ${x - 6},${y2 + (up ? 10 : -10)} ${x + 6},${y2 + (up ? 10 : -10)}" fill="${col}"/>` + (l.length === 1 ? X.tag(x + 18, (y1 + y2) / 2, l) : `<text x="${x + 8}" y="${(y1 + y2) / 2 + 4}" font-size="12" font-weight="700" fill="${col}">${l}</text>`); });
+    return s + '</svg>'; };
+  X.thermo = (t, col, lab) => { const h = Math.max(8, Math.min(90, t)); let s = so(50, 130, 'thermometer'); s += `<rect x="20" y="10" width="10" height="96" rx="5" fill="var(--bg2)" stroke="${INK}"/><circle cx="25" cy="112" r="10" fill="${col || '#ef4444'}"/><rect x="22" y="${106 - h}" width="6" height="${h}" fill="${col || '#ef4444'}"/>`; return s + (lab ? `<text x="25" y="128" text-anchor="middle" font-size="10" fill="${INK}">${lab}</text>` : '') + '</svg>'; };
+
+  /* line/scatter plot: series [{pts,color,label,dots,dash}], o {w,h,xmin,xmax,ymin,ymax,xlab,ylab,ticks:{x:[],y:[]},extra(fnX,fnY)->svg} */
+  X.plot = function (series, o) { o = o || {}; const W = o.w || 360, H = o.h || 240, x0 = 52, y0 = H - 40, w = W - x0 - 16, h = H - 64; const all = series.flatMap(s => s.pts);
+    const xmin = o.xmin != null ? o.xmin : Math.min(...all.map(p => p[0])), xmax = o.xmax != null ? o.xmax : Math.max(...all.map(p => p[0])), ymin = o.ymin != null ? o.ymin : Math.min(0, ...all.map(p => p[1])), ymax = o.ymax != null ? o.ymax : Math.max(...all.map(p => p[1])) * 1.08;
+    const fx = x => x0 + (x - xmin) / ((xmax - xmin) || 1) * w, fy = y => y0 - (y - ymin) / ((ymax - ymin) || 1) * h; let s = so(W, H, o.label || 'graph');
+    s += `<line x1="${x0}" y1="${y0 - h}" x2="${x0}" y2="${y0}" stroke="${INK}"/><line x1="${x0}" y1="${y0}" x2="${x0 + w}" y2="${y0}" stroke="${INK}"/>`;
+    ((o.ticks || {}).x || []).forEach(v => s += `<line x1="${fx(v)}" y1="${y0}" x2="${fx(v)}" y2="${y0 + 4}" stroke="${INK}"/><text x="${fx(v)}" y="${y0 + 15}" text-anchor="middle" font-size="10" fill="${M}">${v}</text>`);
+    ((o.ticks || {}).y || []).forEach(v => s += `<line x1="${x0 - 4}" y1="${fy(v)}" x2="${x0}" y2="${fy(v)}" stroke="${INK}"/><text x="${x0 - 6}" y="${fy(v) + 3}" text-anchor="end" font-size="10" fill="${M}">${v}</text>`);
+    if (o.extraBelow) s += o.extraBelow(fx, fy);
+    series.forEach(sr => { if (sr.line !== false) s += `<polyline points="${sr.pts.map(p => fx(p[0]).toFixed(1) + ',' + fy(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${sr.color || 'var(--teal)'}" stroke-width="${sr.sw || 2.6}"${sr.dash ? ' stroke-dasharray="6 4"' : ''}/>`; if (sr.dots) sr.pts.forEach(p => s += `<circle cx="${fx(p[0])}" cy="${fy(p[1])}" r="4" fill="${sr.color || 'var(--teal)'}"/>`);
+      if (sr.label) { const p = sr.pts[sr.lab != null ? sr.lab : sr.pts.length - 1]; s += sr.label.length === 1 ? X.tag(fx(p[0]) + 4, fy(p[1]) - 14, sr.label) : `<text x="${fx(p[0]) - 4}" y="${fy(p[1]) - 8}" text-anchor="end" font-size="12" font-weight="700" fill="${sr.color}">${sr.label}</text>`; } });
+    if (o.extra) s += o.extra(fx, fy);
+    s += `<text x="${x0 + w / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${M}">${o.xlab || 'time'}</text><text x="14" y="${y0 - h / 2}" text-anchor="middle" font-size="12" fill="${M}" transform="rotate(-90 14 ${y0 - h / 2})">${o.ylab || ''}</text>`;
+    if (o.cap) s += `<text x="${x0 + w / 2}" y="14" text-anchor="middle" font-size="12.5" font-weight="700" fill="${INK}">${o.cap}</text>`; return s + '</svg>'; };
+  X.fn = (f, a, b, n) => Array.from({ length: (n || 60) + 1 }, (_, i) => { const x = a + (b - a) * i / (n || 60); return [x, f(x)]; });
+  /* multistep profile: E = [r, ts1, i1, ts2, p, ...] in 0..1, labels per point */
+  X.profile = function (E, o) { o = o || {}; const W = o.w || 460, H = o.h || 250, x0 = 46, y0 = H - 34, h = H - 70, n = E.length, dx = (W - x0 - 30) / (n - 1), Y = e => y0 - e * h; let s = so(W, H, 'energy profile');
+    s += `<line x1="${x0}" y1="${y0 - h - 6}" x2="${x0}" y2="${y0}" stroke="${INK}"/><line x1="${x0}" y1="${y0}" x2="${W - 10}" y2="${y0}" stroke="${INK}"/><text x="${(x0 + W) / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${M}">reaction progress →</text><text x="16" y="${y0 - h / 2}" text-anchor="middle" font-size="12" fill="${M}" transform="rotate(-90 16 ${y0 - h / 2})">potential energy</text>`;
+    const path = (E2) => { let d = `M${x0 + 4} ${Y(E2[0])} H${x0 + 20}`; for (let i = 1; i < n; i++) { const xa = x0 + 20 + (i - 1) * dx * ((W - x0 - 60) / ((n - 1) * dx)), xb = x0 + 20 + i * dx * ((W - x0 - 60) / ((n - 1) * dx)); d += ` C${(xa + xb) / 2} ${Y(E2[i - 1])} ${(xa + xb) / 2} ${Y(E2[i])} ${xb} ${Y(E2[i])}`; } return d + ` H${W - 14}`; };
+    const PX = i => x0 + 20 + i * (W - x0 - 60) / (n - 1);
+    s += `<path d="${path(E)}" fill="none" stroke="var(--teal)" stroke-width="3"/>`; if (o.alt) s += `<path d="${path(o.alt)}" fill="none" stroke="var(--violet)" stroke-width="2.4" stroke-dasharray="6 4"/>`;
+    (o.labels || []).forEach((t, i) => { if (!t) return; const x = PX(i), y = Y(E[i]); s += t.length === 1 ? X.tag(x, y - 16, t) : `<text x="${x}" y="${y - 8}" text-anchor="middle" font-size="11.5" fill="var(--amber)">${t}</text>`; });
+    if (o.extra) s += o.extra(PX, Y); if (o.cap) s += `<text x="${(x0 + W) / 2}" y="14" text-anchor="middle" font-size="12.5" font-weight="700" fill="${INK}">${o.cap}</text>`; return s + '</svg>'; };
+  X.chromSVG = function (spots, o) { o = o || {}; const W = o.w || 200, H = o.h || 260, base = H - 40, front = 40, L = base - front; let s = so(W, H, 'chromatography paper');
+    s += `<rect x="40" y="16" width="${W - 80}" height="${H - 36}" fill="#f1f5f9" opacity=".9"/><rect x="34" y="${base + 10}" width="${W - 68}" height="16" fill="#60a5fa" opacity=".5"/><line x1="40" y1="${base}" x2="${W - 40}" y2="${base}" stroke="#64748b" stroke-dasharray="4 3"/><line x1="40" y1="${front}" x2="${W - 40}" y2="${front}" stroke="#2563eb" stroke-dasharray="2 3"/><text x="${W - 36}" y="${front + 4}" font-size="10" fill="${INK}">solvent front</text><text x="${W - 36}" y="${base + 4}" font-size="10" fill="${INK}">start</text>`;
+    spots.forEach(([rf, c, lab, lane]) => { const x = 40 + (W - 80) * (lane != null ? lane : .5), y = base - rf * L; s += `<ellipse cx="${x}" cy="${y}" rx="11" ry="7" fill="${c}"/>` + (lab ? (lab.length === 1 ? X.tag(x - 26, y, lab) : `<text x="${x + 16}" y="${y + 4}" font-size="10" fill="#0c1426">${lab}</text>`) : ''); });
+    if (o.ruler) { s += `<line x1="28" y1="${base}" x2="28" y2="${front}" stroke="${INK}"/>`; for (let i = 0; i <= 10; i++) s += `<line x1="24" y1="${base - i * L / 10}" x2="28" y2="${base - i * L / 10}" stroke="${INK}"/>` + (i % 2 === 0 ? `<text x="20" y="${base - i * L / 10 + 3}" text-anchor="end" font-size="9" fill="${M}">${i}</text>` : ''); s += `<text x="16" y="${base + 18}" font-size="9" fill="${M}">cm</text>`; }
+    return s + '</svg>'; };
+  X.distillSVG = function (tags) { const W = 600, H = 250; let s = so(W, H, 'distillation');
+    s += `<circle cx="90" cy="160" r="44" fill="#a78bfa" fill-opacity=".18" stroke="${INK}" stroke-width="1.6"/><path d="M50 170 a44 44 0 0 0 80 0 Z" fill="#a78bfa" fill-opacity=".45"/><rect x="82" y="70" width="16" height="50" fill="none" stroke="${INK}" stroke-width="1.6"/><rect x="86" y="30" width="8" height="58" rx="3" fill="#e2e8f0"/><circle cx="90" cy="90" r="4" fill="#ef4444"/>`;
+    s += `<path d="M96 90 L330 150" stroke="${INK}" stroke-width="1.6"/><path d="M98 102 L328 162" stroke="${INK}" stroke-width="1.6"/><path d="M130 82 L350 140 L346 176 L126 116 Z" fill="#60a5fa" fill-opacity=".2" stroke="#60a5fa"/><text x="235" y="104" font-size="10" fill="#93c5fd" transform="rotate(15 235 104)">cold water</text>`;
+    s += `<path d="M380 160 L380 200 L360 236 L440 236 L420 200 L420 160" fill="none" stroke="${INK}" stroke-width="1.6"/><path d="M366 226 L434 226 L440 236 L360 236 Z" fill="#7dd3fc" fill-opacity=".6"/><path d="M60 214 q30 -26 60 0" fill="#f97316"/><line x1="335" y1="168" x2="370" y2="200" stroke="#7dd3fc" stroke-dasharray="2 3"/>`;
+    const T = { flask: [140, 200, 'distilling flask (mixture)'], thermo: [130, 34, 'thermometer at the side arm'], cond: [300, 70, 'condenser'], rec: [460, 200, 'receiving flask (distillate)'], heat: [150, 236, 'heat'] }, tip = { flask: [120, 180], thermo: [96, 60], cond: [270, 112], rec: [430, 220], heat: [118, 210] };
+    Object.entries(tags || {}).forEach(([k, t]) => { const [x, y, txt] = T[k]; const [u, v] = tip[k]; s += `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="var(--amber)"/>` + (t === 1 ? `<text x="${x + 4}" y="${y + 4}" font-size="11" fill="var(--amber)">${txt}</text>` : X.tag(x + 10, y, t)); });
+    return s + '</svg>'; };
+  X.cuvetteSVG = function (n, b, o) { o = o || {}; const W = 340, H = 150, cw = 40 * (b || 1); let s = so(W, H, 'light through a cuvette'); const cx = 160 - cw / 2; let k = 11 + n; const r = () => (k = (k * 9301 + 49297) % 233280) / 233280;
+    s += `<rect x="10" y="60" width="40" height="30" rx="4" fill="#64748b"/><text x="30" y="108" text-anchor="middle" font-size="10" fill="${M}">source</text><line x1="50" y1="75" x2="${cx}" y2="75" stroke="${o.col || '#fb923c'}" stroke-width="8" opacity=".85"/>`;
+    s += `<rect x="${cx}" y="30" width="${cw}" height="90" fill="${o.fill || '#2563eb'}" fill-opacity="${.12 + n * .04}" stroke="${INK}" stroke-width="1.6"/>`; for (let i = 0; i < n; i++) s += `<circle cx="${(cx + 6 + r() * (cw - 12)).toFixed(1)}" cy="${(38 + r() * 74).toFixed(1)}" r="3.5" fill="${o.fill || '#2563eb'}"/>`;
+    const out = Math.max(1, 8 * Math.pow(10, -n * (b || 1) * .08)); s += `<line x1="${cx + cw}" y1="75" x2="280" y2="75" stroke="${o.col || '#fb923c'}" stroke-width="${out.toFixed(1)}" opacity=".85"/><rect x="280" y="58" width="44" height="34" rx="4" fill="#334155" stroke="${INK}"/><text x="302" y="108" text-anchor="middle" font-size="10" fill="${M}">detector</text>`;
+    s += `<line x1="${cx}" y1="132" x2="${cx + cw}" y2="132" stroke="var(--amber)"/><text x="160" y="146" text-anchor="middle" font-size="11" fill="var(--amber)">b = ${b || 1} cm</text>` + (o.cap ? `<text x="160" y="18" text-anchor="middle" font-size="12" fill="${INK}">${o.cap}</text>` : ''); return s + '</svg>'; };
+
+  X.phScale = function (marks, o) { o = o || {}; const W = o.w || 560, H = o.h || 110, x0 = 20, w = W - 40, X_ = p => x0 + p / 14 * w; let s = so(W, H, 'pH scale'); const cols = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#facc15', '#a3e635', '#4ade80', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#6366f1', '#7c3aed', '#9333ea'];
+    cols.forEach((c, i) => s += `<rect x="${X_(i)}" y="40" width="${w / 14 + .5}" height="22" fill="${c}"/>`); for (let p = 0; p <= 14; p++) s += `<text x="${X_(p)}" y="76" text-anchor="middle" font-size="10" fill="${INK}">${p}</text>`;
+    s += `<text x="${X_(1)}" y="96" font-size="11" fill="#ff7f86">← more acidic</text><text x="${X_(13)}" y="96" text-anchor="end" font-size="11" fill="#a78bfa">more basic →</text><text x="${X_(7)}" y="96" text-anchor="middle" font-size="11" fill="${INK}">neutral</text>`;
+    (marks || []).forEach(([p, t], i) => s += `<line x1="${X_(p)}" y1="${i % 2 ? 26 : 14}" x2="${X_(p)}" y2="40" stroke="${INK}"/><text x="${X_(p)}" y="${i % 2 ? 22 : 10}" text-anchor="middle" font-size="10.5" fill="${INK}">${t}</text>`); return s + '</svg>'; };
+  /* weak-acid / strong-acid titration pH (HA c=0.10 M, 25 mL, NaOH 0.10 M) */
+  X.titPH = function (v, pKa) { const Ca = .1, Va = 25, Cb = .1, na = Ca * Va, nb = Cb * v, Vt = Va + v; if (pKa == null) { if (nb < na - 1e-9) return -Math.log10((na - nb) / Vt); if (nb > na + 1e-9) return 14 + Math.log10((nb - na) / Vt); return 7; }
+    const Ka = Math.pow(10, -pKa); if (nb === 0) return -Math.log10(Math.sqrt(Ka * Ca)); if (nb < na - 1e-6) return Math.max(-Math.log10(Math.sqrt(Ka * Ca)), pKa + Math.log10(nb / (na - nb))); if (Math.abs(nb - na) < 1e-6) { const c = na / Vt, Kb = 1e-14 / Ka; return 14 + Math.log10(Math.sqrt(Kb * c)); } return 14 + Math.log10((nb - na) / Vt); };
+  X.titCurve = function (o) { o = o || {}; const pts = X.fn(v => Math.max(1, Math.min(13.2, X.titPH(v, o.pKa))), 0, 50, 400).filter(p => isFinite(p[1])); return X.plot([{ pts, color: 'var(--teal)' }].concat(o.series || []), { xmin: 0, xmax: 50, ymin: 0, ymax: 14, xlab: 'volume of 0.10 M NaOH added (mL)', ylab: 'pH', ticks: { x: [0, 12.5, 25, 37.5, 50], y: [0, 2, 4, 6, 8, 10, 12, 14] }, w: o.w || 420, h: o.h || 270, extra: o.extra, extraBelow: o.extraBelow, cap: o.cap }); };
+
+  /* electrochemical cell: o {L:{metal,ion,color,ionColor,conc}, R:{...}, tags:{anode,cathode,bridge,eflow,meter}, power, flow:'LR'|'RL'} */
+  X.cellSVG = function (o) { o = o || {}; const W = 560, H = 290, L = o.L || { metal: 'Zn', ion: 'Zn²⁺', color: '#a1a1aa', sol: '#cbd5e1' }, R = o.R || { metal: 'Cu', ion: 'Cu²⁺', color: '#d97706', sol: '#38bdf8' }; let s = so(W, H, 'electrochemical cell');
+    const beaker = (x, m) => `<path d="M${x} 110 V250 q0 14 14 14 H${x + 136} q14 0 14 -14 V110" fill="none" stroke="${INK}" stroke-width="2"/><rect x="${x + 2}" y="150" width="146" height="112" fill="${m.sol}" fill-opacity=".3"/><rect x="${x + 55}" y="70" width="40" height="150" fill="${m.color}" stroke="${INK}"/><text x="${x + 75}" y="150" text-anchor="middle" font-size="14" font-weight="700" fill="#0c1426">${m.metal}</text><text x="${x + 75}" y="252" text-anchor="middle" font-size="12" fill="${INK}">${m.conc || '1 M'} ${m.ion}</text>`;
+    s += beaker(40, L) + beaker(370, R);
+    s += `<path d="M150 170 V120 Q150 100 170 100 H390 Q410 100 410 120 V170" fill="none" stroke="#e2e8f0" stroke-width="18" stroke-opacity=".35"/><text x="280" y="94" text-anchor="middle" font-size="11" fill="${M}">salt bridge (KNO₃)</text>`;
+    s += `<line x1="115" y1="70" x2="115" y2="30" stroke="${INK}" stroke-width="2"/><line x1="445" y1="70" x2="445" y2="30" stroke="${INK}" stroke-width="2"/><line x1="115" y1="30" x2="250" y2="30" stroke="${INK}" stroke-width="2"/><line x1="310" y1="30" x2="445" y2="30" stroke="${INK}" stroke-width="2"/>`;
+    s += o.power ? `<rect x="250" y="14" width="60" height="32" rx="4" fill="#334155" stroke="${INK}"/><line x1="270" y1="20" x2="270" y2="40" stroke="#fde047" stroke-width="3"/><line x1="282" y1="24" x2="282" y2="36" stroke="#fde047" stroke-width="3"/><text x="280" y="60" text-anchor="middle" font-size="11" fill="${M}">power source</text>` : `<circle cx="280" cy="30" r="22" fill="#334155" stroke="${INK}"/><text x="280" y="35" text-anchor="middle" font-size="13" font-weight="700" fill="#fde047">${o.volts || 'V'}</text>`;
+    if (o.flow) { const lr = o.flow === 'LR'; s += `<g fill="#fde047" stroke="#fde047"><line x1="${lr ? 150 : 410}" y1="22" x2="${lr ? 220 : 340}" y2="22" stroke-width="2"/><polygon points="${lr ? 228 : 332},22 ${lr ? 218 : 342},17 ${lr ? 218 : 342},27"/></g><text x="${lr ? 185 : 375}" y="15" text-anchor="middle" font-size="11" fill="#fde047">e⁻</text>`; }
+    const T = { anode: [115, 285, 115, 222], cathode: [445, 285, 445, 222], bridge: [280, 135, 280, 108], eflow: [185, 52, 185, 26], meter: [330, 64, 296, 44] };
+    Object.entries(o.tags || {}).forEach(([k, t]) => { const [x, y, u, v] = T[k]; s += `<line x1="${x}" y1="${y - 10}" x2="${u}" y2="${v}" stroke="var(--amber)"/>` + (t.length === 1 ? X.tag(x, y - 2, t) : `<text x="${x}" y="${y}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--amber)">${t}</text>`); });
+    return s + '</svg>'; };
+  X.satBeaker = function (ions, solid, o) { o = o || {}; let s = X.beaker(ions, Object.assign({ w: 180, h: 200, level: .75 }, o)).replace('</svg>', ''); const W = o.w || 180, H = o.h || 200; s += `<path d="M26 ${H - 26} q${(W - 52) / 2} -18 ${W - 52} 0 Z" fill="${solid || '#e5e7eb'}"/>`; return s + '</svg>'; };
+  X.stack = function (parts, o) { o = o || {}; const W = o.w || 300, H = o.h || 220, max = o.max || Math.max(...parts.map(p => Math.abs(p[1]))), z = H / 2, sc = (H / 2 - 30) / max, bw = (W - 40) / parts.length; let s = so(W, H, 'bars') + `<line x1="20" y1="${z}" x2="${W - 10}" y2="${z}" stroke="${INK}"/>`;
+    parts.forEach(([l, v, c], i) => { const x = 30 + i * bw, h = Math.abs(v) * sc; s += `<rect x="${x}" y="${v > 0 ? z - h : z}" width="${bw - 20}" height="${h}" fill="${c || (v > 0 ? '#ff7f86' : '#6cb8ff')}"/><text x="${x + (bw - 20) / 2}" y="${v > 0 ? z - h - 5 : z + h + 14}" text-anchor="middle" font-size="11" fill="${INK}">${v > 0 ? '+' : ''}${v}</text><text x="${x + (bw - 20) / 2}" y="${v > 0 ? z + 15 : z - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="${INK}">${l}</text>`; });
+    if (o.cap) s += `<text x="${W / 2}" y="${H - 4}" text-anchor="middle" font-size="11" fill="${M}">${o.cap}</text>`; return s + '</svg>'; };
+  /* standard pick card shortcut */
+  X.pickCard = (sec, id, title, intro, items, opts, req, ok, extra) => ({ sec, id: 'apx-' + id, after: 'read', html: () => X.card('try', title, intro, (extra || '') + X.pickHTML('apx' + id, items, opts), 'apx-' + id), init(ctx) { X.pickInit('apx' + id, items, ctx, sec, req, ok); } });
+  X.letters = (L, opts, ans) => L.map((k, i) => ({ svg: `<div style="text-align:center;font-weight:700;color:var(--amber);font-size:1.05rem">${k}</div>`, ans: ans[i] }));
+  /* draw-particles card shortcut: specs [{pre,title,palette,want,water,given(html)}] */
+  X.drawCard = (sec, id, title, intro, specs, req, okMsg) => ({ sec, id: 'apx-' + id, after: 'read', html: () => X.card('try', title, intro, specs.map(sp => `<div style="margin-top:12px"><b>${sp.title}</b>${sp.given ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1.25fr);gap:4px;align-items:center"><div>${sp.given}</div>${X.arrowBetween()}<div>${X.drawBoxHTML(sp.pre)}</div></div>` : X.drawBoxHTML(sp.pre)}</div>`).join('') + X.fbHTML('apx' + id) + (specs[0].key ? `<div class="keyonly keytag">Answer: ${specs.map(s => s.key).join(' · ')}</div>` : ''), 'apx-' + id),
+    init(ctx) { const ds = specs.map(sp => X.drawBoxInit(sp, ctx, sec)); if (ctx.S.reqs[sec + '.' + req]) X.setFB('apx' + id, true, okMsg);
+      document.getElementById('apx' + id + 'chk').addEventListener('click', () => { for (const d of ds) { const [ok, m] = d.check(); if (!ok) return X.setFB('apx' + id, false, m); } X.setFB('apx' + id, true, okMsg); ctx.req(sec, req); }); } });
+  X.orderCard = (sec, id, title, intro, items, answer, req, msgs) => ({ sec, id: 'apx-' + id, after: 'read', html: () => X.card('try', title, intro, `<div id="apx${id}box" class="row" style="gap:8px;flex-wrap:wrap"></div>${X.fbHTML('apx' + id)}<div class="keyonly keytag">Answer: ${answer.map(i => items[i].replace(/<[^>]+>/g, '')).join(' → ')}</div>`, 'apx-' + id),
+    init(ctx) { X.orderInit('apx' + id, items.map(t => ({ html: `<span style="display:block;max-width:160px;white-space:normal">${t}</span>` })), answer, ctx, sec, req, msgs); } });
+})();
+
+</script>
+<script>
+/* Weak acids and bases: rank Ka from boxes, percent ionization, Ka x Kb */
+(function () {
+  const X = window.APX;
+  X.reqs = { 1: { add: [['rank', 'Rank 3 acids by Ka from particle boxes']] }, 3: { add: [['kb', 'Find Kb from Ka for 3 pairs']] } };
+  X.figs.push({ sec: 1, id: 'w', html: () => `<div style="display:grid;grid-template-columns:1fr 40px 1fr;align-items:center">${X.box({ HA: 6 }, { water: true, cap: 'HA added to water', w: 200, h: 170 })}${X.arrowBetween('⇌')}${X.box({ HA: 5, 'H3O+': 1, 'A-': 1 }, { water: true, cap: 'equilibrium: most HA stays whole', w: 200, h: 170, seed: 3 })}</div>` + X.note('Ka = [H₃O⁺][A⁻] ÷ [HA]. More ions at equilibrium means a larger Ka and a stronger (but still weak) acid.') });
+  const R = [[{ HA: 4, 'H3O+': 2, 'A-': 2 }], [{ HA: 7, 'H3O+': 1, 'A-': 1 }], [{ HA: 5, 'H3O+': 1, 'A-': 1 }]];
+  X.cards.push(X.orderCard(1, 'rank', 'Rank by Ka', 'Count the whole HA molecules and the ions in each box. Click from <b>smallest</b> to <b>largest</b> Ka (fraction ionized).', R.map(([c], i) => `<div style="width:150px">${X.box(c, { water: true, w: 150, h: 130, k: 1, cap: 'acid ' + 'XYZ'[i], seed: i * 9 + 2 })}</div>`), [1, 2, 0], 'rank', { ok: 'Correct: Y (1 of 8 ionized) < Z (1 of 6) < X (2 of 6).', no: 'Not yet. Compare the fraction of molecules that split into ions.' }));
+  X.figs.push({ sec: 2, id: 'pi', html: () => X.bars([['1.0 M', 0.42, '#6cb8ff'], ['0.10 M', 1.3, '#6cb8ff'], ['0.010 M', 4.2, '#6cb8ff'], ['0.0010 M', 13, '#6cb8ff']], { w: 420, h: 220, fmt: v => v + '%', cap: 'percent ionization of acetic acid' }) + X.note('Dilute a weak acid and a larger fraction ionizes (more room for ions, Q < Ka), even though [H₃O⁺] goes down.') });
+  X.figs.push({ sec: 3, id: 'see', html: () => `<table style="border-collapse:collapse;margin:6px auto;font-size:.92rem"><tr>${['acid', 'Ka', 'conjugate base', 'Kb'].map(h => `<th style="padding:4px 12px;border-bottom:1px solid var(--line2)">${h}</th>`).join('')}</tr>${[['HF', '6.8 × 10⁻⁴', 'F⁻', '1.5 × 10⁻¹¹'], ['CH₃COOH', '1.8 × 10⁻⁵', 'CH₃COO⁻', '5.6 × 10⁻¹⁰'], ['NH₄⁺', '5.6 × 10⁻¹⁰', 'NH₃', '1.8 × 10⁻⁵']].map(r => `<tr>${r.map(c => `<td style="padding:4px 12px;text-align:center">${c}</td>`).join('')}</tr>`).join('')}</table>` + X.note('Ka × Kb = Kw = 1.0 × 10⁻¹⁴. The stronger the acid, the weaker its conjugate base.') });
+  X.cards.push(X.pickCard(3, 'kb', 'Find the partner constant', 'Use Ka × Kb = 1.0 × 10⁻¹⁴.', [['Ka = 1.0 × 10⁻⁵, find Kb', 'a'], ['Ka = 1.0 × 10⁻³, find Kb', 'b'], ['Kb = 1.0 × 10⁻⁴, find Ka of the conjugate acid', 'c']].map(([t, a]) => ({ svg: `<b>${t}</b>`, ans: a })), [['a', '1.0 × 10⁻⁹'], ['b', '1.0 × 10⁻¹¹'], ['c', '1.0 × 10⁻¹⁰'], ['d', '1.0 × 10⁻⁵']], 'kb', 'All 3 correct.'));
+})();
+
+</script>
 <script src="sheets-config.js"></script>
 <script>
 (() => {
@@ -647,6 +1410,8 @@ const REQS = {
   3: [["sim", "Match all 5 correctly"], ["prac", "Solve the practice problem"], ["q1", "Answer the quick check"], ["q2", "Spot the mistake"], ["phen2", "Revise your explanation of the phenomenon"]],
   4: [['pass', 'Score 4 out of 5 on the exit check']]
 };
+(function(){const A=window.APX&&APX.reqs;if(!A)return;Object.keys(A).forEach(n=>{const r=REQS[n]||(REQS[n]=[]);(A[n].add||[]).forEach(x=>{if(!r.some(y=>y[0]===x[0]))r.splice(Math.max(1,r.length-1),0,x);});Object.entries(A[n].rename||{}).forEach(([id,t])=>{const y=r.find(z=>z[0]===id);if(y)y[1]=t;});});})();
+
 const GOALS = [
   { t: "I can find the pH of a weak acid solution from Ka.", sec: [1] },
   { t: "I can calculate percent ionization and explain how it changes with concentration.", sec: [2] },
@@ -1226,6 +1991,8 @@ function heroFig() {
 function buildAll() {
   Object.keys(QC).forEach(k => delete QC[k]); Object.keys(PR).forEach(k => delete PR[k]);
   [build1, build2, build3].forEach(f => f());
+  if (window.APX && APX.mount) APX.mount({ req, S, simGet, simSet, save });
+
   Object.keys(QC).forEach(paintQC); Object.keys(PR).forEach(paintPR);
   for (let n = 1; n <= NSEC; n++) renderReqs(n);
   renderNav(); renderGoals(); if (S.cur === FIN) renderFinal(); if (S.cur === RES) renderResults();

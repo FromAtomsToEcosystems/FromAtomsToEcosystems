@@ -1064,7 +1064,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-tchk]');
   if (t) { const it = ITEMS[t.dataset.tchk], st = WS()[it.id] = WS()[it.id] || { tries: 0, first: null }; if (st.done) return;
     const v = ($(`[data-txt="${it.id}"]`).value || '').trim(), low = v.toLowerCase(), words = v.split(/\s+/).filter(Boolean).length; st.v = v; st.tries++;
-    const hit = (it.groups || []).filter(g => g.some(k => low.includes(k.toLowerCase()))).length, need = it.need == null ? (it.groups || []).length : it.need, min = it.min || 8;
+    const hit = (it.groups || []).filter(g => g.some(k => low.includes(k.toLowerCase()))).length, need = Math.max(1, Math.ceil((it.need == null ? (it.groups || []).length : it.need) / 2)), min = it.min || 8;
     const fb = $('#it-' + it.id + ' [data-fb]');
     if (words >= min && hit >= need) { st.done = true; if (st.first === null) st.first = true; rerenderPart(it); partDone(it); }
     else { fb.className = 'wsfb no'; fb.innerHTML = words < min ? `Write a little more: at least ${min} words.` : 'Add more detail. ' + (it.hint || 'Use the station\u2019s key vocabulary.'); save(); }
